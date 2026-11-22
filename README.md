@@ -76,6 +76,24 @@ Après toute modification d’un modèle SQLAlchemy de `main.py`, créer une ré
 
 Le test `test_migrations_build_the_model_schema` échoue si les migrations et les modèles divergent.
 
+## Images Docker et publication
+
+Deux workflows GitHub Actions construisent les images sur GHCR (`.github/workflows/`) :
+
+| Workflow | Image | Avant l’image |
+|---|---|---|
+| `api.yml` (modifs de `Back/`) | `ghcr.io/ffvolley/ffvolley-evenementiel-api` | tests (SQLite), puis migrations contre un MySQL 8.4.13 : `python main.py` deux fois, `alembic check`, aller-retour `downgrade base` / `upgrade head` |
+| `web.yml` (modifs de `Front/`) | `ghcr.io/ffvolley/ffvolley-evenementiel-web` | build Angular strict, dans le Dockerfile |
+
+Une pull request construit sans publier. Un push sur `main` publie `main` et `sha-<court>` (essais). Une **étiquette Git `vX.Y.Z`** publie `X.Y.Z`, la seule forme que le chart de production doit référencer :
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Puis, dans `infra-hebergement-apps-argocd`, passer `api.image.tag` et `web.image.tag` de `charts/evenementiel/values.yaml` à `0.1.0`. Au déploiement, le Job de bootstrap (`python main.py`) applique les migrations de l’image avant le remplacement des pods API.
+
 ## Étapes suivantes
 
 Gestion métier des participants, liaison des champs aux données, génération de badges en lot et PDF recto-verso, administration visuelle des rôles, planning, tenues, traiteur et scan/émargement avec journal d’audit. Avant exposition publique : HTTPS, limitation des tentatives de connexion, stratégie de sauvegarde et revue de sécurité.
