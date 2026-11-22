@@ -94,6 +94,12 @@ git push origin v0.1.0
 
 Puis, dans `infra-hebergement-apps-argocd`, passer `api.image.tag` et `web.image.tag` de `charts/evenementiel/values.yaml` à `0.1.0`. Au déploiement, le Job de bootstrap (`python main.py`) applique les migrations de l’image avant le remplacement des pods API.
 
+Les images sont **privées** (elles héritent de la visibilité du dépôt) : le cluster les télécharge avec un PAT `read:packages` du compte de service FFvolleyTTN, chiffré dans le chart. Pour le poser ou le renouveler (jeton demandé sans affichage, vérifié auprès de GHCR, chiffré avec les clés publiques de `.sops.yaml`) :
+
+```powershell
+Back/.venv/Scripts/python.exe outils/poser-secret-ghcr.py ../infra-hebergement-apps-argocd
+```
+
 ## Étapes suivantes
 
 Gestion métier des participants, liaison des champs aux données, génération de badges en lot et PDF recto-verso, administration visuelle des rôles, planning, tenues, traiteur et scan/émargement avec journal d’audit. Avant exposition publique : HTTPS, limitation des tentatives de connexion, stratégie de sauvegarde et revue de sécurité.
