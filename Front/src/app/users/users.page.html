@@ -1,0 +1,61 @@
+<main id="workspace" tabindex="-1">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">ADMINISTRATION</div>
+      <h1>Utilisateurs</h1>
+    </div>
+  </div>
+  <section class="card" aria-labelledby="users-title">
+    <h2 id="users-title">Rôles des utilisateurs</h2>
+    <p class="muted">
+      Les comptes FFvolley sont créés à la première connexion avec le rôle « invite », sans aucun
+      droit. Attribuez-leur ici un rôle EventFlow.
+    </p>
+    @if (!session.allows('participants', 'read')) {
+      <p class="muted">Vous n’avez pas accès à la liste des utilisateurs.</p>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Courriel</th>
+              <th scope="col">Compte</th>
+              <th scope="col">Rôle</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of users(); track user.username) {
+              <tr>
+                <th scope="row">{{ user.name || user.username }}</th>
+                <td>{{ user.email }}</td>
+                <td>{{ local(user) ? 'Local' : 'FFvolley' }}</td>
+                <td>
+                  <select
+                    [attr.aria-label]="'Rôle de ' + (user.name || user.username)"
+                    [value]="user.role"
+                    [disabled]="
+                      !session.allows('roles', 'write') ||
+                      user.username === session.username() ||
+                      busy() === user.username
+                    "
+                    (change)="assign(user, $any($event.target).value)"
+                  >
+                    @for (role of roles(); track role) {
+                      <option [value]="role" [selected]="role === user.role">{{ role }}</option>
+                    }
+                  </select>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="muted">Aucun utilisateur.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <p role="status" class="muted">{{ status() }}</p>
+  </section>
+</main>

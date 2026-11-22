@@ -1,0 +1,25 @@
+* {
+  box-sizing: border-box;
+}
+html {
+  background: #f7f8f4;
+  color-scheme: light;
+}
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+button {
+  touch-action: manipulation;
+}
+::selection {
+  background: #d5e8ad;
+  color: #233d34;
+}

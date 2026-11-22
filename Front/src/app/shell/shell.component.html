@@ -1,0 +1,104 @@
+<a class="skip" href="#workspace" (click)="skip($event)">Aller au contenu</a>
+<aside class="sidebar">
+  <a class="brand" routerLink="/"
+    ><span class="brand-mark">e</span>eventflow<span class="brand-dot">.</span></a
+  >
+  <div class="workspace-label">ESPACE ORGANISATEUR</div>
+  <div class="event-switch">
+    <span class="event-monogram">VE</span>
+    <div><strong>Volley Experience</strong><small>Édition 2026</small></div>
+  </div>
+  <nav aria-label="Navigation principale">
+    <a
+      routerLink="/"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ><span aria-hidden="true">▤</span>Accréditations<span class="nav-count">01</span></a
+    ><a routerLink="/generation" routerLinkActive="active" ariaCurrentWhenActive="page"
+      ><span aria-hidden="true">⎙</span>Génération d’accréditation</a
+    >
+    @if (session.allows('participants', 'read')) {
+      <a routerLink="/utilisateurs" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><span aria-hidden="true">☺</span>Utilisateurs</a
+      >
+    }
+  </nav>
+  <div class="upcoming">
+    <span class="workspace-label">PROCHAINS MODULES</span>
+    <p>Participants</p>
+    <p>Planning & missions</p>
+    <p>Tenues & équipements</p>
+    <p>Restauration</p>
+    <p>Émargement QR</p>
+    <small>Ces modules seront disponibles lors des prochaines étapes du projet.</small>
+  </div>
+  <div class="sidebar-bottom">
+    <div class="help-card">
+      <strong>Un badge, mille possibilités.</strong>
+      <p>Personnalisez chaque détail pour votre événement.</p>
+    </div>
+    <button class="profile" (click)="session.loginOpen.set(true)">
+      <span class="avatar">AD</span
+      ><span
+        ><strong>{{
+          session.token() ? session.name() || 'Session connectée' : 'Espace de création'
+        }}</strong
+        ><small>{{
+          session.token() ? 'Autorisations du serveur' : 'Mode local · Se connecter'
+        }}</small></span
+      >
+    </button>
+  </div>
+</aside>
+<div class="main-shell">
+  <header class="topbar">
+    <div>
+      Organisation <span>/</span> <strong>{{ crumb() }}</strong>
+    </div>
+  </header>
+  <router-outlet (activate)="activated()" />
+</div>
+@if (session.loginOpen()) {
+  <dialog
+    #loginDialog
+    class="modal-overlay"
+    aria-labelledby="login-title"
+    (cancel)="session.loginOpen.set(false)"
+  >
+    <section aria-labelledby="login-title" class="login-modal">
+      <button
+        class="modal-close"
+        aria-label="Fermer la connexion"
+        (click)="session.loginOpen.set(false)"
+      >
+        ×
+      </button>
+      <div class="eyebrow">ESPACE ADMINISTRATEUR</div>
+      <h2 id="login-title">Connecter votre espace</h2>
+      @if (session.token()) {
+        <button class="button secondary" (click)="session.logout()">Se déconnecter</button>
+      }
+      <p>Synchronisez vos modèles et vos projets avec le serveur de votre événement.</p>
+      <button class="button primary" (click)="session.sso()" [disabled]="session.busy()">
+        {{ session.busy() ? 'Connexion…' : 'Se connecter avec le compte FFvolley' }}
+      </button>
+      <details class="local-login">
+        <summary>Compte local</summary>
+        <form (submit)="$event.preventDefault(); login()">
+          <label
+            >Identifiant<input autocomplete="username" [formField]="loginForm.username" /></label
+          ><label
+            >Mot de passe<input
+              type="password"
+              autocomplete="current-password"
+              [formField]="loginForm.password" /></label
+          ><button class="button secondary" type="submit" [disabled]="session.busy()">
+            Se connecter
+          </button>
+        </form>
+      </details>
+      <p role="status">{{ session.message() }}</p>
+    </section>
+  </dialog>
+}

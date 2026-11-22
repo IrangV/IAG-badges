@@ -1,0 +1,257 @@
+// Base commune aux écrans hors éditeur (shell, génération) : mêmes contrôles que l’éditeur.
+:host {
+  --ink: #233d34;
+  --muted: #68756e;
+  --green: #245844;
+  --line: #e4e8e3;
+  color: var(--ink);
+  font-size: 14px;
+}
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+textarea,
+select {
+  outline-offset: 4px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #507b26;
+}
+button {
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+.eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.8px;
+  font-weight: 700;
+  color: #607b48;
+  margin-bottom: 9px;
+}
+.button {
+  height: 39px;
+  border-radius: 6px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.secondary {
+  background: white;
+  border: 1px solid #d9dfd6;
+}
+.primary {
+  background: var(--green);
+  color: #fff;
+  border: 1px solid var(--green);
+}
+.text-button {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+}
+label {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+}
+select,
+input:not([type='file'], [type='checkbox'], [type='range']),
+textarea {
+  border: 1px solid #c5cebf;
+  border-radius: 5px;
+  padding: 9px 10px;
+  background: white;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 7px;
+  font-size: 11px;
+}
+select {
+  margin-top: 7px;
+  padding: 5px 6px;
+}
+textarea {
+  resize: vertical;
+  min-height: 61px;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.toggle-row input {
+  appearance: none;
+  width: 29px;
+  height: 17px;
+  border-radius: 12px;
+  background: #9da994;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle-row input:before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+  position: absolute;
+  left: 3px;
+  top: 3px;
+}
+.toggle-row input:checked {
+  background: var(--green);
+}
+.toggle-row input:checked:before {
+  left: 15px;
+}
+.helper {
+  font-size: 9px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 9px 0 0;
+}
+.field-error {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #a3261b;
+  margin: 7px 0 0;
+}
+input[aria-invalid='true'] {
+  border-color: #a3261b;
+}
+.upload-zone {
+  position: relative;
+  border: 1px dashed #aaba9f;
+  border-radius: 6px;
+  padding: 15px 7px;
+  text-align: center;
+  background: #fafcf7;
+  cursor: pointer;
+}
+.upload-zone input,
+.photo-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.upload-zone:focus-within {
+  outline: 3px solid #507b26;
+  outline-offset: 3px;
+}
+.upload-zone strong {
+  font-size: 10px;
+  display: block;
+  color: #445d38;
+  margin: 6px 0;
+}
+.upload-zone small {
+  font-size: 8px;
+  color: #65715b;
+}
+.upload-icon {
+  font-size: 23px;
+  color: #60764f;
+}
+.sr-only,
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.skip:focus {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  background: white;
+  padding: 15px;
+  z-index: 100;
+}
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: #14291eb3;
+  display: grid;
+  place-items: center;
+  z-index: 20;
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+.modal-overlay {
+  border: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+}
+.modal-overlay::backdrop {
+  background: #14291eb3;
+}
+.modal-overlay:not([open]) {
+  display: none;
+}
+.modal-close {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  border: 0;
+  background: transparent;
+  font-size: 25px;
+  color: var(--muted);
+}
+h3 {
+  font-size: 12px;
+}
+label {
+  font-size: 11px;
+}
+.helper {
+  font-size: 10px;
+}

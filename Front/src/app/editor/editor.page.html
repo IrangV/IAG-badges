@@ -1,0 +1,881 @@
+<main id="workspace" tabindex="-1">
+  <h1 class="sr-only">Éditeur d’accréditations</h1>
+  <div class="document-bar">
+    <div class="document-name">
+      <span class="document-icon" aria-hidden="true">▤</span>
+      <div>
+        <label class="sr-only" for="template-name">Nom du modèle</label
+        ><input
+          id="template-name"
+          autocomplete="off"
+          [formField]="settings.name"
+          [readOnly]="!canWrite('name')"
+        /><small
+          ><span class="status-dot"></span> Brouillon <span>·</span>
+          {{ badge().format === 'custom' ? 'Personnalisé' : badge().format }} ·
+          {{ badge().width }} × {{ badge().height }} mm</small
+        >
+      </div>
+    </div>
+    <div class="document-actions">
+      <button class="button text-button" (click)="duplicateModel()">Dupliquer</button>
+      <button class="button text-button" (click)="export()">Exporter le modèle</button
+      ><button class="button secondary" (click)="preview.set(!preview())">
+        {{ preview() ? 'Revenir à l’éditeur' : 'Aperçu du badge' }}</button
+      ><button class="button primary" (click)="save()" [disabled]="busy()">
+        {{ busy() ? 'Enregistrement…' : 'Enregistrer' }} <span aria-hidden="true">↗</span>
+      </button>
+    </div>
+  </div>
+  @if (token() && models().length) {
+    <div class="model-switch">
+      <label for="saved-model">Ouvrir un modèle enregistré</label
+      ><select id="saved-model" [value]="modelId()" (change)="openModel($event)">
+        <option value="" disabled>Choisir un modèle</option>
+        @for (model of models(); track model.id) {
+          <option [value]="model.id">{{ model.name }}</option>
+        }</select
+      ><small>Le brouillon courant sera remplacé. Exportez-le pour le conserver.</small>
+    </div>
+  }
+  <div class="editor-layout" [class.preview-mode]="preview()">
+    <section class="panel tools" aria-labelledby="tools-title">
+      <div class="panel-heading">
+        <h2 id="tools-title">Composition</h2>
+        <span class="step">01</span>
+      </div>
+      <details
+        class="panel-section"
+        [open]="isOpen('format')"
+        (toggle)="toggleSection('format', $event)"
+      >
+        <summary><h3>Format du badge</h3></summary>
+        <label for="format">Format d’impression</label
+        ><select
+          id="format"
+          [value]="badge().format"
+          (change)="format($event)"
+          [disabled]="!canWrite('format')"
+        >
+          <option value="A5">A5 — 148 × 210 mm</option>
+          <option value="A6">A6 — 105 × 148 mm</option>
+          <option value="A7">A7 — 74 × 105 mm</option>
+          <option value="custom">Personnalisé</option>
+        </select>
+        @if (badge().format === 'custom') {
+          <div class="input-row">
+            <label>Largeur (mm)<input type="number" [formField]="settings.width" /></label
+            ><label>Hauteur (mm)<input type="number" [formField]="settings.height" /></label>
+          </div>
+        }
+        <label class="toggle-row" for="duplex"
+          ><span>Recto-verso</span
+          ><input
+            id="duplex"
+            type="checkbox"
+            [checked]="badge().duplex"
+            (change)="duplex($event)"
+            [disabled]="!canWrite('duplex')"
+        /></label>
+      </details>
+      <details
+        class="panel-section"
+        [open]="isOpen('background')"
+        (toggle)="toggleSection('background', $event)"
+      >
+        <summary>
+          <h3>Image de fond <span class="optional">OPTIONNEL</span></h3>
+        </summary>
+        <label class="upload-zone"
+          ><span class="upload-icon" aria-hidden="true">↥</span
+          ><strong>Importer votre template</strong><small>PNG, JPG ou WebP · 5 Mo max.</small
+          ><input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            (change)="upload($event)"
+            [disabled]="!canWrite('backgrounds')"
+        /></label>
+        <p class="helper">L’image s’adapte au format du badge.</p>
+      </details>
+      <details
+        class="panel-section field-library"
+        [open]="isOpen('library')"
+        (toggle)="toggleSection('library', $event)"
+      >
+        <summary><h3>Ajouter un champ</h3></summary>
+        <p class="helper">Cliquez, puis placez-le sur le badge.</p>
+        <div class="field-grid">
+          @for (item of library; track item.kind) {
+            <button class="field-type" (click)="add(item.kind)" [disabled]="!canWrite('fields')">
+              <span aria-hidden="true"><app-icon [name]="item.kind" /></span>{{ item.label
+              }}<span class="plus" aria-hidden="true">+</span>
+            </button>
+          }
+        </div>
+      </details>
+      <div class="panel-tip">
+        <p>
+          Un modèle, tous vos participants.<br /><strong
+            >Les champs seront personnalisés à la génération.</strong
+          >
+        </p>
+      </div>
+    </section>
+    <section class="canvas-panel" aria-label="Aperçu et placement des champs">
+      <div class="canvas-toolbar">
+        <div class="side-tabs">
+          <button
+            [class.selected]="side() === 'front'"
+            [attr.aria-pressed]="side() === 'front'"
+            (click)="side.set('front')"
+          >
+            Recto</button
+          ><button
+            [class.selected]="side() === 'back'"
+            [attr.aria-pressed]="side() === 'back'"
+            [disabled]="!badge().duplex"
+            (click)="side.set('back')"
+          >
+            Verso
+          </button>
+        </div>
+        <span class="canvas-caption">DONNÉES EXEMPLE</span
+        ><button class="icon-button" aria-label="Imprimer l’aperçu" (click)="print()">↗</button>
+      </div>
+      <div class="canvas-area" #canvasArea>
+        <div class="paper-label">{{ badge().width }} mm</div>
+        <div
+          class="badge"
+          [class.reverse]="side() === 'back'"
+          [style.width.px]="badgeWidth()"
+          [style.aspect-ratio]="badge().width + ' / ' + badge().height"
+          [style.background-image]="
+            badge().backgrounds[side()] ? 'url(' + badge().backgrounds[side()] + ')' : null
+          "
+          [style.--paper-width]="badge().width + 'mm'"
+          [style.--paper-height]="badge().height + 'mm'"
+        >
+          @if (!badge().backgrounds[side()] && side() === 'front') {
+            <div class="badge-art" aria-hidden="true">
+              <div class="arc arc-one"></div>
+              <div class="arc arc-two"></div>
+              <span>2026</span>
+            </div>
+          }
+          @for (field of visible(); track field.id) {
+            <div
+              class="badge-field"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="field.label + ', déplacer avec les flèches ou les propriétés'"
+              [attr.aria-pressed]="selectedId() === field.id"
+              [class.selected-field]="selectedId() === field.id && !preview()"
+              [class.photo-field]="field.kind === 'photo'"
+              [class.qr-field]="field.kind === 'qr'"
+              [class.access-field]="field.kind === 'access'"
+              [class.zones-field]="field.kind === 'zones'"
+              [style.left.%]="field.x"
+              [style.top.%]="field.y"
+              [style.width.%]="field.width"
+              [style.height.%]="field.height"
+              [style.--print-size]="field.size"
+              [style.color]="field.color"
+              [style.rotate.deg]="
+                field.kind === 'access' ? pastilleOptions(field).rotation || null : null
+              "
+              (click)="selectedId.set(field.id)"
+              (keydown)="keyboard($event, field)"
+              (pointerdown)="start($event, field)"
+              (pointermove)="move($event)"
+              (pointerup)="stop()"
+              (pointercancel)="stop()"
+            >
+              @if (field.kind === 'qr') {
+                <img
+                  [src]="qr()"
+                  alt="QR code de démonstration"
+                  width="256"
+                  height="256"
+                  draggable="false"
+                />
+              } @else if (field.kind === 'photo') {
+                @if (field.value.startsWith('data:image/')) {
+                  <img
+                    [src]="field.value"
+                    alt="Portrait du participant"
+                    width="100"
+                    height="120"
+                    draggable="false"
+                  />
+                } @else {
+                  <svg viewBox="0 0 100 120" aria-label="Emplacement de la photo" role="img">
+                    <rect width="100" height="120" fill="#e0e7df" />
+                    <circle cx="50" cy="43" r="21" fill="#9aaa9b" />
+                    <path d="M9 120v-12a41 41 0 0 1 82 0v12" fill="#9aaa9b" />
+                  </svg>
+                }
+              } @else if (field.kind === 'zones' && zoneLayouts()[field.id]; as layout) {
+                <svg
+                  [attr.viewBox]="'0 0 ' + layout.width + ' ' + layout.height"
+                  role="img"
+                  [attr.aria-label]="layout.label"
+                >
+                  @for (zone of layout.items; track $index) {
+                    @switch (zone.shape) {
+                      @case ('round') {
+                        <circle
+                          [attr.cx]="zone.x + zone.size / 2"
+                          [attr.cy]="zone.y + zone.size / 2"
+                          [attr.r]="zone.size / 2"
+                          [attr.fill]="zone.color"
+                        />
+                      }
+                      @case ('triangle') {
+                        <polygon [attr.points]="trianglePoints(zone)" [attr.fill]="zone.color" />
+                      }
+                      @default {
+                        <rect
+                          [attr.x]="zone.x"
+                          [attr.y]="zone.y"
+                          [attr.width]="zone.size"
+                          [attr.height]="zone.size"
+                          [attr.rx]="zone.size * 0.12"
+                          [attr.fill]="zone.color"
+                        />
+                      }
+                    }
+                    <text
+                      [attr.x]="zone.x + zone.size / 2"
+                      [attr.y]="zone.y + zone.size * (zone.shape === 'triangle' ? 0.64 : 0.5)"
+                      [attr.font-size]="zone.fontSize"
+                      [attr.fill]="zone.text"
+                    >
+                      {{ zone.label }}
+                    </text>
+                  }
+                  @if (layout.band; as band) {
+                    <rect
+                      [attr.x]="band.x"
+                      [attr.y]="band.y"
+                      [attr.width]="band.width"
+                      [attr.height]="band.height"
+                      [attr.rx]="band.radius"
+                      [attr.fill]="band.color"
+                      [attr.stroke]="band.border ? band.borderColor : null"
+                      [attr.stroke-width]="band.border || null"
+                    />
+                    <text
+                      [attr.x]="band.x + band.width / 2"
+                      [attr.y]="band.y + band.height / 2"
+                      [attr.font-size]="band.fontSize"
+                      [attr.font-family]="band.font"
+                      [attr.fill]="band.text"
+                    >
+                      {{ band.label }}
+                    </text>
+                  }
+                </svg>
+              } @else if (field.kind === 'access' && pastilleLayouts()[field.id]; as shape) {
+                <svg
+                  class="pastille-shape"
+                  [attr.viewBox]="'0 0 ' + shape.width + ' ' + shape.height"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    [attr.d]="shape.path"
+                    [attr.fill]="shape.fill"
+                    [attr.stroke]="shape.stroke"
+                    [attr.stroke-width]="shape.strokeWidth || null"
+                    [attr.stroke-dasharray]="shape.dash"
+                  />
+                  @if (shape.double && shape.stroke) {
+                    <path
+                      [attr.d]="shape.path"
+                      fill="none"
+                      [attr.stroke]="shape.fill"
+                      [attr.stroke-width]="shape.strokeWidth / 3"
+                    />
+                  }
+                </svg>
+                <span [class.triangle-text]="pastilleOptions(field).shape === 'triangle'">{{
+                  field.value
+                }}</span>
+              } @else {
+                <span>{{ field.value }}</span>
+              }
+              @if (selectedId() === field.id && !preview()) {
+                <span class="selection-label">{{ field.label }}</span
+                ><span
+                  class="resize-handle"
+                  aria-hidden="true"
+                  (pointerdown)="start($event, field, 'resize')"
+                  (pointermove)="move($event)"
+                  (pointerup)="stop()"
+                  (pointercancel)="stop()"
+                ></span>
+                @if (field.kind === 'access') {
+                  <span
+                    class="rotate-handle"
+                    aria-hidden="true"
+                    title="Faire pivoter (Maj : par pas de 15°)"
+                    (pointerdown)="start($event, field, 'rotate')"
+                    (pointermove)="move($event)"
+                    (pointerup)="stop()"
+                    (pointercancel)="stop()"
+                  ></span>
+                }
+              }
+            </div>
+          }
+        </div>
+        <div class="paper-footer" [style.width.px]="badgeWidth()">
+          <span>EXEMPLE DE PERSONNALISATION</span
+          ><span>{{ side() === 'front' ? 'RECTO' : 'VERSO' }}</span>
+        </div>
+      </div>
+      <div class="canvas-bottom">
+        <span><span class="status-dot"></span> {{ visible().length }} champs sur cette face</span>
+        <div class="zoom-controls">
+          <button aria-label="Réduire le zoom" (click)="zoom.set(zoom() > 60 ? zoom() - 10 : 60)">
+            −</button
+          ><span>{{ zoom() }} %</span
+          ><button
+            aria-label="Augmenter le zoom"
+            (click)="zoom.set(zoom() < 130 ? zoom() + 10 : 130)"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <p class="canvas-help">
+        Déplacez les champs · Redimensionnez avec la poignée ou les propriétés
+      </p>
+    </section>
+    <section class="panel properties" aria-labelledby="properties-title">
+      <div class="panel-heading">
+        <h2 id="properties-title">Propriétés</h2>
+        <span class="step">02</span>
+      </div>
+      @if (selected(); as field) {
+        <div class="selected-summary">
+          <span class="field-letter" aria-hidden="true">Aa</span>
+          <div>
+            <strong>{{ field.label }}</strong
+            ><small>{{
+              (field.kind === 'text' || field.kind === 'access') && field.code
+                ? 'Code : ' + field.code
+                : 'Champ personnalisable'
+            }}</small>
+          </div>
+        </div>
+        <fieldset [disabled]="!canWrite('fields')">
+          <details
+            class="panel-section"
+            [open]="isOpen('content')"
+            (toggle)="toggleSection('content', $event)"
+          >
+            <summary><h3>Contenu du champ</h3></summary>
+            @if (field.kind === 'qr') {
+              <p class="helper">
+                QR de démonstration. Le serveur génère un identifiant MD5 unique pour chaque
+                participant.
+              </p>
+            } @else if (field.kind === 'photo') {
+              <label class="photo-upload"
+                >Importer une photo<input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  (change)="upload($event, true)"
+              /></label>
+            } @else if (field.kind === 'zones') {
+              @let zones = zoneOptions(field);
+              @if (!zones.allAccess) {
+                <div class="input-row">
+                  <label
+                    >Nombre de zones<input
+                      type="number"
+                      min="1"
+                      max="26"
+                      [value]="zones.count"
+                      (change)="zoneNumber('count', $event)" /></label
+                  ><label>
+                    Nb lignes<input
+                      type="number"
+                      min="1"
+                      [max]="zones.count"
+                      [value]="zones.rows"
+                      (change)="zoneNumber('rows', $event)"
+                  /></label>
+                </div>
+                <div class="input-row">
+                  <label
+                    >Forme<select
+                      [value]="zones.shape"
+                      (change)="updateZones({ shape: $any($event.target).value })"
+                    >
+                      <option value="round">Ronde</option>
+                      <option value="square">Carrée</option>
+                      <option value="triangle">Triangle</option>
+                    </select></label
+                  ><label
+                    >Repères<select
+                      [value]="zones.labels"
+                      (change)="updateZones({ labels: $any($event.target).value })"
+                    >
+                      <option value="numbers">Chiffres (1, 2…)</option>
+                      <option value="letters">Lettres (A, B…)</option>
+                    </select></label
+                  >
+                </div>
+              }
+              <div class="input-row">
+                @if (!zones.allAccess) {
+                  <label
+                    >Marge (mm)<input
+                      type="number"
+                      min="0"
+                      max="20"
+                      step="0.5"
+                      [value]="zones.margin"
+                      (change)="zoneNumber('margin', $event)"
+                  /></label>
+                }
+                <label
+                  >Padding (mm)<input
+                    type="number"
+                    min="0"
+                    max="20"
+                    step="0.5"
+                    [value]="zones.padding"
+                    (change)="zoneNumber('padding', $event)"
+                /></label>
+              </div>
+              <p class="helper">
+                @if (!zones.allAccess) {
+                  Marge : espace entre les pastilles.<br />
+                }
+                Padding : espace intérieur du cadre.
+              </p>
+            } @else {
+              <label for="field-value">Valeur d’aperçu</label
+              ><textarea
+                id="field-value"
+                rows="2"
+                [value]="field.value"
+                (input)="text($event)"
+              ></textarea>
+
+              @if (field.kind === 'text' || field.kind === 'access') {
+                <label for="field-code">{{
+                  field.kind === 'access' ? 'Code de la pastille' : 'Code du champ'
+                }}</label
+                ><input
+                  id="field-code"
+                  maxlength="40"
+                  [placeholder]="field.kind === 'access' ? 'Ex. VIP' : 'Ex. BENEVOLE'"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [attr.aria-invalid]="duplicateCode()"
+                  [attr.aria-describedby]="
+                    duplicateCode() ? 'field-code-error field-code-help' : 'field-code-help'
+                  "
+                  [value]="field.code ?? ''"
+                  (input)="code($event)"
+                />
+                @if (duplicateCode()) {
+                  <p class="field-error" id="field-code-error" role="alert">
+                    Ce code est déjà utilisé par une autre pastille d’accès.
+                  </p>
+                }
+                <p class="helper" id="field-code-help">
+                  @if (field.kind === 'access') {
+                    Code unique de la pastille. Lors de la génération en masse, elle ne s’affiche
+                    que pour les participants associés à ce code.
+                  } @else {
+                    Lors de la génération en masse, ce texte ne s’affiche que pour les participants
+                    associés à ce code.
+                  }
+                  Majuscules, chiffres, « _ » et « - ».
+                </p>
+              }
+            }
+          </details>
+          <details
+            class="panel-section"
+            [open]="isOpen('position')"
+            (toggle)="toggleSection('position', $event)"
+          >
+            <summary><h3>Position & dimensions</h3></summary>
+            <div class="input-row">
+              <label
+                >X (%)<input
+                  type="number"
+                  min="0"
+                  [max]="100 - field.width"
+                  [value]="field.x.toFixed(1)"
+                  (change)="numeric('x', $event)" /></label
+              ><label
+                >Y (%)<input
+                  type="number"
+                  min="0"
+                  [max]="100 - field.height"
+                  [value]="field.y.toFixed(1)"
+                  (change)="numeric('y', $event)"
+              /></label>
+            </div>
+            <div class="input-row">
+              <label
+                >Largeur (%)<input
+                  type="number"
+                  min="1"
+                  [max]="100 - field.x"
+                  [value]="field.width.toFixed(1)"
+                  (change)="numeric('width', $event)" /></label
+              ><label
+                >Hauteur (%)<input
+                  type="number"
+                  min="1"
+                  [max]="100 - field.y"
+                  [value]="field.height.toFixed(1)"
+                  (change)="numeric('height', $event)"
+              /></label>
+            </div>
+            @if (field.kind === 'access') {
+              @let rotation = pastilleOptions(field).rotation;
+              <div class="rotation-row">
+                <label
+                  >Rotation (°)<input
+                    type="number"
+                    min="0"
+                    max="359"
+                    step="1"
+                    [value]="rotation"
+                    (change)="pastilleRotation($event)" /></label
+                ><input
+                  type="range"
+                  min="0"
+                  max="359"
+                  step="1"
+                  aria-label="Rotation de la pastille"
+                  [value]="rotation"
+                  (input)="pastilleRotation($event)"
+                />
+              </div>
+            }
+          </details>
+          @if (field.kind === 'zones') {
+            @let zones = zoneOptions(field);
+            <details
+              class="panel-section"
+              [open]="isOpen('zone-colors')"
+              (toggle)="toggleSection('zone-colors', $event)"
+            >
+              <summary><h3>Couleurs des zones</h3></summary>
+              <label class="toggle-row"
+                ><span>Zone « TOUT ACCÈS »</span
+                ><input
+                  type="checkbox"
+                  [checked]="zones.allAccess"
+                  (change)="updateZones({ allAccess: $any($event.target).checked })"
+              /></label>
+              @if (zones.allAccess) {
+                @let band = zoneLayouts()[field.id]?.band;
+                <label class="compact-select"
+                  >Texte affiché<select
+                    [value]="zones.allAccessText"
+                    (change)="updateZones({ allAccessText: $any($event.target).value })"
+                  >
+                    <option value="TOUT ACCÈS">TOUT ACCÈS</option>
+                    <option value="ALL ACCESS">ALL ACCESS</option>
+                  </select></label
+                >
+                <div class="input-row">
+                  <label
+                    >Taille (px)<input
+                      type="number"
+                      min="8"
+                      max="72"
+                      placeholder="Auto"
+                      [value]="zones.allAccessSize ?? ''"
+                      (change)="allAccessSize($event)" /></label
+                  ><label
+                    >Police<select
+                      [value]="zones.allAccessFont"
+                      (change)="updateZones({ allAccessFont: $any($event.target).value })"
+                    >
+                      @for (font of zoneFonts; track font.value) {
+                        <option [value]="font.value">{{ font.label }}</option>
+                      }
+                    </select></label
+                  >
+                </div>
+                <div class="input-row">
+                  <label
+                    >Couleur du texte<input
+                      type="color"
+                      [value]="band?.text"
+                      (input)="
+                        updateZones({ allAccessTextColor: $any($event.target).value })
+                      " /></label
+                  ><label
+                    >Couleur de fond<input
+                      type="color"
+                      [value]="zones.allAccessColor"
+                      (input)="updateZones({ allAccessColor: $any($event.target).value })"
+                  /></label>
+                </div>
+                <label
+                  >Largeur du bouton : {{ zones.allAccessScaleX }} % de la zone<input
+                    type="range"
+                    min="10"
+                    max="100"
+                    step="5"
+                    [value]="zones.allAccessScaleX"
+                    (input)="allAccessScale('allAccessScaleX', $event)"
+                /></label>
+                <label
+                  >Hauteur du bouton : {{ zones.allAccessScaleY }} % de la zone<input
+                    type="range"
+                    min="10"
+                    max="100"
+                    step="5"
+                    [value]="zones.allAccessScaleY"
+                    (input)="allAccessScale('allAccessScaleY', $event)"
+                /></label>
+                <div class="input-row">
+                  <label
+                    >Style<select
+                      [value]="zones.allAccessStyle"
+                      (change)="updateZones({ allAccessStyle: $any($event.target).value })"
+                    >
+                      <option value="pill">Pilule</option>
+                      <option value="rounded">Arrondi</option>
+                      <option value="square">Carré</option>
+                    </select></label
+                  ><label
+                    >Bordure (mm)<input
+                      type="number"
+                      min="0"
+                      max="5"
+                      step="0.1"
+                      [value]="zones.allAccessBorderWidth"
+                      (change)="allAccessBorder($event)"
+                  /></label>
+                </div>
+                @if (zones.allAccessBorderWidth) {
+                  <label
+                    class="button color-button"
+                    [style.background]="zones.allAccessBorderColor"
+                    [style.color]="contrast(zones.allAccessBorderColor)"
+                    ><span aria-hidden="true">Couleur de la bordure</span
+                    ><input
+                      type="color"
+                      aria-label="Couleur de la bordure"
+                      [value]="zones.allAccessBorderColor"
+                      (input)="updateZones({ allAccessBorderColor: $any($event.target).value })"
+                  /></label>
+                }
+                @if (zones.allAccessTextColor) {
+                  <button
+                    type="button"
+                    class="button secondary auto-color-button"
+                    (click)="updateZones({ allAccessTextColor: null })"
+                  >
+                    Couleur automatique du texte
+                  </button>
+                }
+              } @else {
+                <details class="zone-panel" name="zone-panels" open>
+                  <summary>Couleurs</summary>
+                  <div class="zone-colors">
+                    @for (item of zoneLayouts()[field.id]?.items; track $index) {
+                      <label
+                        class="zone-swatch"
+                        [class.square]="item.shape === 'square'"
+                        [class.triangle]="item.shape === 'triangle'"
+                        [style.--swatch]="item.color"
+                        [style.color]="item.text"
+                        [title]="'Modifier la couleur de la zone ' + item.label"
+                        ><span aria-hidden="true">{{ item.label }}</span
+                        ><input
+                          type="color"
+                          [attr.aria-label]="'Couleur de la zone ' + item.label"
+                          [value]="item.color"
+                          (input)="zoneColor($index, $event)"
+                      /></label>
+                    }
+                  </div>
+                </details>
+                <details class="zone-panel" name="zone-panels">
+                  <summary>Formes</summary>
+                  <p class="helper">Cliquer sur une pastille pour passer à la forme suivante.</p>
+                  <div class="zone-colors">
+                    @for (item of zoneLayouts()[field.id]?.items; track $index) {
+                      <button
+                        type="button"
+                        class="zone-swatch zone-shape"
+                        [class.square]="item.shape === 'square'"
+                        [class.triangle]="item.shape === 'triangle'"
+                        [style.--swatch]="item.color"
+                        [style.color]="item.text"
+                        [attr.aria-label]="
+                          'Zone ' +
+                          item.label +
+                          ' : forme ' +
+                          shapeNames[item.shape] +
+                          (zones.shapes[$index] ? '' : ' (par défaut)') +
+                          '. Cliquer pour passer à la forme suivante.'
+                        "
+                        [title]="
+                          shapeNames[item.shape] + (zones.shapes[$index] ? '' : ' (par défaut)')
+                        "
+                        (click)="cycleZoneShape($index)"
+                      >
+                        {{ item.label }}
+                      </button>
+                    }
+                  </div>
+                </details>
+              }
+            </details>
+          } @else if (field.kind !== 'qr' && field.kind !== 'photo') {
+            <details
+              class="panel-section"
+              [open]="isOpen('appearance')"
+              (toggle)="toggleSection('appearance', $event)"
+            >
+              <summary><h3>Apparence</h3></summary>
+              <label>Police<span class="readonly-value">Segoe UI · Sans-serif</span></label>
+              <div class="input-row">
+                <label
+                  >Taille (px)<input
+                    type="number"
+                    min="8"
+                    max="72"
+                    [value]="field.size"
+                    (change)="numeric('size', $event)" /></label
+                ><label
+                  >{{ field.kind === 'access' ? 'Couleur du texte' : 'Couleur'
+                  }}<input type="color" [value]="field.color" (input)="color($event)"
+                /></label>
+              </div>
+            </details>
+            @if (field.kind === 'access') {
+              @let pastille = pastilleOptions(field);
+              <details
+                class="panel-section"
+                [open]="isOpen('pastille')"
+                (toggle)="toggleSection('pastille', $event)"
+              >
+                <summary><h3>Forme de la pastille</h3></summary>
+                <div class="shape-picker" role="radiogroup" aria-label="Forme de la pastille">
+                  @for (shape of pastilleShapes; track shape.value) {
+                    <label [class.shape-active]="pastille.shape === shape.value"
+                      ><input
+                        type="radio"
+                        name="pastille-shape"
+                        class="sr-only"
+                        [value]="shape.value"
+                        [checked]="pastille.shape === shape.value"
+                        (change)="updatePastille({ shape: shape.value })"
+                      /><svg viewBox="0 0 24 20" aria-hidden="true">
+                        <path [attr.d]="pastilleIcon(shape.value)" /></svg
+                      >{{ shape.label }}</label
+                    >
+                  }
+                </div>
+                <p class="helper">
+                  Rond et carré gardent leurs proportions ; ovale, triangle et étoiles suivent la
+                  largeur et la hauteur. Redimensionnez avec la poignée du badge ou les champs «
+                  Position & dimensions ».
+                </p>
+                <div class="input-row">
+                  <label
+                    >Bordure<select
+                      [value]="pastille.borderStyle"
+                      (change)="updatePastille({ borderStyle: $any($event.target).value })"
+                    >
+                      @for (style of borderStyles; track style.value) {
+                        <option [value]="style.value">{{ style.label }}</option>
+                      }
+                    </select></label
+                  >
+                  @if (pastille.borderStyle !== 'none') {
+                    <label
+                      >Épaisseur (mm)<input
+                        type="number"
+                        min="0.1"
+                        max="5"
+                        step="0.1"
+                        [value]="pastille.borderWidth"
+                        (change)="pastilleBorder($event)"
+                    /></label>
+                  }
+                </div>
+                <details class="zone-panel" open>
+                  <summary>Couleurs</summary>
+                  <div class="input-row">
+                    <label
+                      >Fond<input
+                        type="color"
+                        [value]="pastille.background"
+                        (input)="updatePastille({ background: $any($event.target).value })"
+                    /></label>
+                    @if (pastille.borderStyle !== 'none') {
+                      <label
+                        >Bordure<input
+                          type="color"
+                          [value]="pastille.borderColor"
+                          (input)="updatePastille({ borderColor: $any($event.target).value })"
+                      /></label>
+                    }
+                  </div>
+                </details>
+              </details>
+            }
+          }
+          <div class="panel-section">
+            <button class="delete-button" (click)="remove()">Supprimer ce champ</button>
+          </div>
+        </fieldset>
+      } @else {
+        <div class="empty-state">
+          <strong>Chaque détail compte.</strong>
+          <p>Sélectionnez un champ sur le badge pour modifier ses propriétés.</p>
+        </div>
+      }
+      <details
+        class="panel-section layers"
+        [open]="isOpen('layers')"
+        (toggle)="toggleSection('layers', $event)"
+      >
+        <summary>
+          <h3>
+            Champs du badge <span>{{ visible().length }}</span>
+          </h3>
+        </summary>
+        @for (field of visible(); track field.id) {
+          <button
+            [class.layer-active]="selectedId() === field.id"
+            (click)="selectedId.set(field.id)"
+          >
+            <span aria-hidden="true">{{
+              field.kind === 'qr' ? '▦' : field.kind === 'photo' ? '▧' : 'Aa'
+            }}</span
+            >{{ field.label }}
+          </button>
+        } @empty {
+          <p class="helper">Cette face est vide. Ajoutez un champ.</p>
+        }
+      </details>
+    </section>
+  </div>
+  <footer class="workspace-footer">
+    <span role="status" aria-live="polite">{{ status() }}</span>
+    @if (deleted) {
+      <button (click)="undo()">Annuler la suppression</button>
+    }
+    <span class="footer-note">Pensé pour le terrain. Créé pour votre équipe.</span>
+  </footer>
+</main>

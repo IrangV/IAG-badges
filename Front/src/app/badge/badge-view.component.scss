@@ -1,0 +1,118 @@
+// Rendu d’une accréditation, repris de l’éditeur (sans poignées ni sélection).
+.badge {
+  position: relative;
+  flex-shrink: 0;
+  container-type: inline-size;
+  background: #fbfbf4;
+  overflow: visible;
+  background-size: 100% 100%;
+  background-position: center;
+}
+.badge-art {
+  position: absolute;
+  inset: 0 0 72% 0;
+  background: #234c39;
+  overflow: hidden;
+}
+.badge-art:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 45%, #50764855);
+}
+.badge-art > span {
+  position: absolute;
+  right: 8%;
+  top: 10%;
+  font-size: 9px;
+  color: #bed79e;
+  letter-spacing: 3px;
+}
+.arc {
+  position: absolute;
+  border: 1px solid #a6c17e45;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  right: -160px;
+  top: -110px;
+}
+.arc-two {
+  width: 230px;
+  height: 230px;
+  right: -135px;
+  top: -85px;
+}
+.badge-field {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre-wrap;
+  line-height: 1.08;
+  font-weight: 700;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  font-size: calc(100cqw * var(--print-size, 16) / 296);
+}
+.badge-field > span {
+  max-height: 100%;
+  overflow: hidden;
+}
+.photo-field img,
+.photo-field svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.qr-field img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.access-field {
+  padding: 3px;
+}
+.pastille-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.pastille-shape path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.access-field > span {
+  position: relative;
+}
+.access-field > .triangle-text {
+  padding-top: 35%;
+}
+.zones-field svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.zones-field text {
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.badge {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+:host {
+  display: block;
+}
+// Accréditations jointives sur la planche : rien ne doit déborder sur la voisine.
+.badge {
+  overflow: hidden;
+}

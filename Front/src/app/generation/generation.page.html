@@ -1,0 +1,879 @@
+<main id="workspace" tabindex="-1">
+  <ng-template #sectionToggle let-key>
+    <button
+      type="button"
+      class="section-toggle"
+      [attr.aria-controls]="key + '-section'"
+      [attr.aria-expanded]="!collapsed().has(key)"
+      [attr.aria-describedby]="key + '-title'"
+      [attr.aria-label]="(collapsed().has(key) ? 'Déplier' : 'Replier') + ' la section'"
+      (click)="toggleSection(key)"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+  </ng-template>
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">ACCRÉDITATIONS EN MASSE</div>
+      <h1>Génération d’accréditation</h1>
+    </div>
+    @if (project(); as current) {
+      <div class="project-actions">
+        @if (session.allows('projects', 'write')) {
+          <button class="button secondary" (click)="saveServer()" [disabled]="busy()">
+            Enregistrer sur le serveur
+          </button>
+        }
+        <button class="button text-button" (click)="closeProject()">Changer de projet</button>
+      </div>
+    }
+  </div>
+
+  @if (project(); as current) {
+    <nav class="section-nav" aria-label="Sections du projet">
+      <ol>
+        @for (section of sections(); track section.key; let i = $index) {
+          <li>
+            <button type="button" (click)="goToSection(section.key)">
+              <span class="step">{{ (i + 1).toString().padStart(2, '0') }}</span
+              >{{ section.label }}
+            </button>
+          </li>
+        }
+      </ol>
+    </nav>
+    <section
+      class="card"
+      id="project-section"
+      aria-labelledby="project-title"
+      [class.collapsed]="collapsed().has('project')"
+    >
+      <div class="card-heading">
+        <span class="step">01</span>
+        <h2 id="project-title">Projet</h2>
+        <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'project' }" />
+      </div>
+      <div class="input-row">
+        <label
+          >Nom du projet<input
+            maxlength="150"
+            autocomplete="off"
+            [value]="current.name"
+            (change)="rename($event)" /></label
+        ><label
+          >Événement<input
+            maxlength="150"
+            autocomplete="off"
+            [value]="current.event"
+            (change)="update({ event: $any($event.target).value.slice(0, 150) })"
+        /></label>
+      </div>
+      <div class="input-row spaced">
+        <label
+          >Date de début<input
+            type="date"
+            required
+            [max]="current.endDate || null"
+            [value]="current.startDate"
+            (change)="changeDate('startDate', $event)" /></label
+        ><label
+          >Date de fin<input
+            type="date"
+            required
+            [min]="current.startDate || null"
+            [value]="current.endDate"
+            (change)="changeDate('endDate', $event)"
+        /></label>
+      </div>
+      <p class="helper">Chaque action est enregistrée automatiquement sur cet appareil.</p>
+    </section>
+
+    <section
+      class="card"
+      id="template-section"
+      aria-labelledby="template-title"
+      [class.collapsed]="collapsed().has('template')"
+    >
+      <div class="card-heading">
+        <span class="step">02</span>
+        <h2 id="template-title">Modèle d’accréditation</h2>
+        @if (template(); as t) {
+          <span class="badge-pill">{{ t.name }}</span>
+        }
+        <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'template' }" />
+      </div>
+      <div class="template-sources">
+        <div class="source">
+          <h3>Modèle du serveur</h3>
+          @if (serverTemplates().length) {
+            <label class="sr-only" for="server-template">Modèle enregistré sur le serveur</label
+            ><select
+              id="server-template"
+              [value]="current.templateId ?? ''"
+              (change)="useServerTemplate($event)"
+            >
+              <option value="" disabled>Choisir un modèle</option>
+              @for (model of serverTemplates(); track model.id) {
+                <option [value]="model.id">{{ model.name }}</option>
+              }
+            </select>
+          } @else if (session.token()) {
+            <p class="helper">Aucun modèle accessible sur le serveur.</p>
+          } @else {
+            <p class="helper">
+              <button class="link-button" (click)="session.loginOpen.set(true)">
+                Connectez-vous</button
+              >pour utiliser les modèles enregistrés.
+            </p>
+          }
+        </div>
+        <div class="source">
+          <h3>Fichier JSON</h3>
+          <label class="upload-zone compact"
+            ><strong>Importer un modèle</strong><small>Fichier exporté depuis l’éditeur</small
+            ><input type="file" accept="application/json,.json" (change)="uploadTemplate($event)"
+          /></label>
+        </div>
+        <div class="source">
+          <h3>Brouillon de l’éditeur</h3>
+          <button class="button secondary" (click)="useEditorDraft()">
+            Utiliser le brouillon en cours
+          </button>
+        </div>
+      </div>
+    </section>
+
+    @if (template(); as t) {
+      <section
+        class="card"
+        id="info-section"
+        aria-labelledby="info-title"
+        [class.collapsed]="collapsed().has('info')"
+      >
+        <div class="card-heading">
+          <span class="step">03</span>
+          <h2 id="info-title">Informations et champs nécessaires</h2>
+          <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'info' }" />
+        </div>
+        <div class="info-layout">
+          <div>
+            <dl class="facts">
+              <div>
+                <dt>Événement</dt>
+                <dd>{{ current.event || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Dates</dt>
+                <dd>{{ formatPeriod(current.startDate, current.endDate) || 'À renseigner' }}</dd>
+              </div>
+              <div>
+                <dt>Format</dt>
+                <dd>{{ t.format === 'custom' ? 'Personnalisé' : t.format }}</dd>
+              </div>
+              <div>
+                <dt>Taille</dt>
+                <dd>{{ t.width }} × {{ t.height }} mm</dd>
+              </div>
+              <div>
+                <dt>Impression</dt>
+                <dd>{{ t.duplex ? 'Recto-verso' : 'Recto seul' }}</dd>
+              </div>
+              <div>
+                <dt>Champs</dt>
+                <dd>
+                  {{ faces().front }} au recto{{
+                    t.duplex ? ' · ' + faces().back + ' au verso' : ''
+                  }}
+                </dd>
+              </div>
+              @if (grid(); as g) {
+                <div>
+                  <dt>Planche</dt>
+                  <dd>
+                    {{ g.perPage }} par page
+                    {{
+                      g.orientation === 'format du badge'
+                        ? '(format du badge)'
+                        : 'A4 ' + g.orientation
+                    }}
+                  </dd>
+                </div>
+              }
+            </dl>
+            <h3>Colonnes du fichier d’import</h3>
+            <div class="table-scroll">
+              <table class="columns-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Colonne</th>
+                    <th scope="col">Contenu attendu</th>
+                    <th scope="col">Champs du modèle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (column of columns(); track column.key) {
+                    <tr>
+                      <th scope="row">
+                        {{ column.header }}
+                        @if (column.required) {
+                          <span class="required">obligatoire</span>
+                        }
+                      </th>
+                      <td>{{ column.description }}</td>
+                      <td>{{ column.fields.join(', ') || 'Tableau uniquement' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="download-row">
+              <button class="button primary" (click)="downloadModel('xlsx')">
+                Télécharger le modèle Excel
+              </button>
+              <button class="button secondary" (click)="downloadModel('csv')">Modèle CSV</button>
+            </div>
+          </div>
+          <figure class="template-preview">
+            <app-badge-view [badge]="t" width="min(190px, 40vw)" />
+            @if (t.duplex) {
+              <app-badge-view [badge]="t" side="back" width="min(190px, 40vw)" />
+            }
+            <figcaption>Données d’exemple du modèle</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section
+        class="card"
+        id="import-section"
+        aria-labelledby="import-title"
+        [class.collapsed]="collapsed().has('import')"
+      >
+        <div class="card-heading">
+          <span class="step">04</span>
+          <h2 id="import-title">Import des personnes</h2>
+          <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'import' }" />
+        </div>
+        <label class="upload-zone"
+          ><span class="upload-icon" aria-hidden="true">↥</span
+          ><strong>{{ busy() ? 'Lecture du fichier…' : 'Importer la liste des personnes' }}</strong
+          ><small>Excel (.xlsx) ou CSV, à partir du fichier modèle</small
+          ><input
+            type="file"
+            accept=".xlsx,.xls,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            [disabled]="busy()"
+            (change)="importFile($event)"
+        /></label>
+        <p class="helper">
+          L’import remplace la liste actuelle. Les personnes restent modifiables une par une.
+        </p>
+      </section>
+
+      <section
+        class="card"
+        id="people-section"
+        aria-labelledby="people-title"
+        [class.collapsed]="collapsed().has('people')"
+      >
+        <div class="card-heading">
+          <span class="step">05</span>
+          <h2 id="people-title">Accréditations</h2>
+          <span class="badge-pill">{{ people().length }}</span>
+          <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'people' }" />
+        </div>
+        <div class="table-toolbar">
+          <label class="search"
+            ><span class="sr-only">Rechercher dans toutes les informations</span
+            ><input
+              type="search"
+              placeholder="Rechercher un nom, une fonction, une zone…"
+              [value]="filter()"
+              (input)="filter.set($any($event.target).value)"
+          /></label>
+          @if (filtersActive()) {
+            <button class="button text-button" (click)="clearFilters()">Effacer les filtres</button>
+          }
+          <button class="button secondary" (click)="addPerson()">Ajouter une personne</button>
+        </div>
+        @if (people().length) {
+          @let filtered = filteredPeople();
+          <div class="table-scroll">
+            <table class="people-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="check-cell">
+                    <input
+                      type="checkbox"
+                      aria-label="Sélectionner les personnes de la page"
+                      [checked]="allSelected()"
+                      [indeterminate]="selectedCount() > 0 && !allSelected()"
+                      (change)="toggleAll()"
+                    />
+                  </th>
+                  @for (column of textColumns; track column.key) {
+                    <th scope="col" [attr.aria-sort]="ariaSort(column.key)">
+                      <button class="sort-button" (click)="toggleSort(column.key)">
+                        {{ column.label
+                        }}<span class="sort-icon" aria-hidden="true">{{
+                          ariaSort(column.key) === 'ascending'
+                            ? '▲'
+                            : ariaSort(column.key) === 'descending'
+                              ? '▼'
+                              : '↕'
+                        }}</span>
+                      </button>
+                    </th>
+                  }
+                  <th scope="col" [attr.aria-sort]="ariaSort('zones')">
+                    <button class="sort-button" (click)="toggleSort('zones')">
+                      Zones<span class="sort-icon" aria-hidden="true">{{
+                        ariaSort('zones') === 'ascending'
+                          ? '▲'
+                          : ariaSort('zones') === 'descending'
+                            ? '▼'
+                            : '↕'
+                      }}</span>
+                    </button>
+                  </th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+                <tr class="filter-row">
+                  <td></td>
+                  @for (column of textColumns; track column.key) {
+                    <td>
+                      <input
+                        type="search"
+                        autocomplete="off"
+                        placeholder="Filtrer"
+                        [attr.aria-label]="'Filtrer par ' + column.label.toLowerCase()"
+                        [value]="columnFilters()[column.key]"
+                        (input)="setColumnFilter(column.key, $event)"
+                      />
+                    </td>
+                  }
+                  <td>
+                    <button
+                      #zoneButton
+                      class="multi-select"
+                      popovertarget="zone-filter"
+                      [class.active]="zoneFilter().size"
+                      [attr.aria-label]="'Filtrer par zones : ' + zoneFilterLabel()"
+                    >
+                      {{ zoneFilterLabel() }}
+                    </button>
+                    <fieldset
+                      id="zone-filter"
+                      popover
+                      class="multi-select-panel"
+                      (toggle)="placeZoneMenu($event)"
+                    >
+                      <legend class="sr-only">Zones à afficher</legend>
+                      @for (option of zoneOptions(); track option.value) {
+                        <label class="check-row"
+                          ><input
+                            type="checkbox"
+                            [checked]="zoneFilter().has(option.value)"
+                            (change)="toggleZoneFilter(option.value)"
+                          /><span>{{ option.label }}</span></label
+                        >
+                      }
+                      @if (zoneFilter().size) {
+                        <button class="link-button" (click)="clearZoneFilter()">
+                          Toutes les zones
+                        </button>
+                      }
+                    </fieldset>
+                  </td>
+                  <td></td>
+                </tr>
+              </thead>
+              <tbody>
+                @for (person of visiblePeople(); track person.id) {
+                  @let granted = access(person);
+                  <tr
+                    [class.row-selected]="selected().has(person.id)"
+                    (click)="editingId.set(person.id)"
+                  >
+                    <td class="check-cell" (click)="$event.stopPropagation()">
+                      <input
+                        type="checkbox"
+                        [attr.aria-label]="'Sélectionner ' + displayName(person)"
+                        [checked]="selected().has(person.id)"
+                        (change)="toggleSelected(person.id)"
+                      />
+                    </td>
+                    <td>
+                      <button
+                        class="row-link"
+                        [attr.aria-label]="'Modifier l’accréditation de ' + displayName(person)"
+                        (click)="$event.stopPropagation(); editingId.set(person.id)"
+                      >
+                        {{ person.lastname || '—' }}
+                      </button>
+                    </td>
+                    <td>{{ person.firstname || '—' }}</td>
+                    <td>{{ person.function || '—' }}</td>
+                    <td>
+                      <span class="zone-list">
+                        @if (granted === 'all') {
+                          <span class="zone-chip all">Tout accès</span>
+                        } @else {
+                          @for (label of granted; track label) {
+                            @let color = zoneColors()[label] || '#68756e';
+                            <span
+                              class="zone-chip"
+                              [style.background]="color"
+                              [style.color]="contrast(color)"
+                              >{{ label }}</span
+                            >
+                          } @empty {
+                            <span class="muted">Aucune</span>
+                          }
+                        }
+                      </span>
+                    </td>
+                    <td class="action-cell">
+                      <button
+                        class="button secondary small"
+                        [attr.aria-label]="'Voir l’accréditation de ' + displayName(person)"
+                        (click)="$event.stopPropagation(); previewId.set(person.id)"
+                      >
+                        Voir
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="muted">
+                      Aucune personne ne correspond à la recherche ou aux filtres.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span class="range" role="status" aria-live="polite">
+              @if (filtered.length) {
+                {{ currentPage() * pageSize() + 1 }}–{{
+                  currentPage() * pageSize() + visiblePeople().length
+                }}
+                sur {{ filtered.length }}
+              } @else {
+                0 résultat
+              }
+              @if (filtered.length < people().length) {
+                · filtrées parmi {{ people().length }}
+              }
+            </span>
+            @if (
+              filtersActive() && filtered.length > visiblePeople().length && !allFilteredSelected()
+            ) {
+              <button class="link-button" (click)="selectFiltered()">
+                Sélectionner les {{ filtered.length }} résultats
+              </button>
+            }
+            <label class="page-size"
+              >Par page<select (change)="pageSize.set(+$any($event.target).value)">
+                @for (size of pageSizes; track size) {
+                  <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+                }
+              </select></label
+            >
+            <nav class="pager" aria-label="Pagination des personnes">
+              <button
+                class="button secondary small"
+                aria-label="Première page"
+                [disabled]="currentPage() === 0"
+                (click)="page.set(0)"
+              >
+                «
+              </button>
+              <button
+                class="button secondary small"
+                aria-label="Page précédente"
+                [disabled]="currentPage() === 0"
+                (click)="page.set(currentPage() - 1)"
+              >
+                ‹
+              </button>
+              <span>Page {{ currentPage() + 1 }} / {{ pageCount() }}</span>
+              <button
+                class="button secondary small"
+                aria-label="Page suivante"
+                [disabled]="currentPage() >= pageCount() - 1"
+                (click)="page.set(currentPage() + 1)"
+              >
+                ›
+              </button>
+              <button
+                class="button secondary small"
+                aria-label="Dernière page"
+                [disabled]="currentPage() >= pageCount() - 1"
+                (click)="page.set(pageCount() - 1)"
+              >
+                »
+              </button>
+            </nav>
+          </div>
+        } @else {
+          <div class="empty-state">
+            <strong>Aucune personne pour l’instant.</strong>
+            <p>Importez le fichier modèle complété ou ajoutez des personnes une par une.</p>
+          </div>
+        }
+      </section>
+
+      <section
+        class="card"
+        id="print-section"
+        aria-labelledby="print-title"
+        [class.collapsed]="collapsed().has('print')"
+      >
+        <div class="card-heading">
+          <span class="step">06</span>
+          <h2 id="print-title">Impression PDF</h2>
+          <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'print' }" />
+        </div>
+        @if (grid(); as g) {
+          <p class="print-summary">
+            <strong
+              >{{ g.perPage }} accréditation{{ g.perPage > 1 ? 's' : '' }} {{ t.format }} par
+              {{
+                g.orientation === 'format du badge'
+                  ? 'page au format du badge'
+                  : 'feuille A4 ' + g.orientation
+              }}</strong
+            >
+            @if (g.orientation !== 'format du badge') {
+              · marges de 1 cm{{
+                g.gap
+                  ? ', trait blanc de 1 mm autour de chaque accréditation'
+                  : ', sans traits de coupe'
+              }}
+              @if (g.scale < 1) {
+                (réduites à {{ g.badgeWidth | number: '1.0-1' }} ×
+                {{ g.badgeHeight | number: '1.0-1' }} mm, {{ g.scale | percent: '1.0-0' }})
+              }
+            }
+            @if (t.duplex) {
+              · recto-verso : chaque recto est suivi de son verso, colonnes inversées
+            }
+          </p>
+          @if (g.orientation !== 'format du badge') {
+            <label class="check-row"
+              ><input
+                type="checkbox"
+                [checked]="!cutLines()"
+                (change)="cutLines.set(!cutLines())"
+              /><span>Retrait des traits de coupe</span></label
+            >
+          }
+          <div class="download-row">
+            <button
+              class="button primary"
+              [disabled]="busy() || !people().length"
+              (click)="generate(false)"
+            >
+              Générer le PDF · toutes ({{ people().length }}, {{ pages(people().length) }} feuille{{
+                pages(people().length) > 1 ? 's' : ''
+              }})
+            </button>
+            <button
+              class="button secondary"
+              [disabled]="busy() || !selectedCount()"
+              (click)="generate(true)"
+            >
+              Sélection ({{ selectedCount() }})
+            </button>
+          </div>
+          <p class="helper">
+            Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF », marges « Aucune
+            », échelle 100 % et cochez « Graphiques d’arrière-plan ».
+            @if (t.duplex) {
+              Pour imprimer en recto-verso, retournez sur le bord long en portrait, sur le bord
+              court en paysage.
+            }
+            Les accréditations sont jointives : une imprimante sans marges évite de rogner les
+            bords.
+          </p>
+        }
+      </section>
+    }
+  } @else {
+    <section
+      class="card start"
+      id="start-section"
+      aria-labelledby="start-title"
+      [class.collapsed]="collapsed().has('start')"
+    >
+      <div class="card-heading">
+        <span class="step">01</span>
+        <h2 id="start-title">Projet</h2>
+        <ng-container *ngTemplateOutlet="sectionToggle; context: { $implicit: 'start' }" />
+      </div>
+      <form class="create-row" (submit)="$event.preventDefault(); createProject()">
+        <label class="create-name"
+          >Nom du nouveau projet<input
+            autocomplete="off"
+            placeholder="Ex. Bénévoles finale 2026"
+            [formField]="draftForm.name" /></label
+        ><label
+          >Date de début<input
+            type="date"
+            [max]="draft().endDate || null"
+            [formField]="draftForm.startDate" /></label
+        ><label
+          >Date de fin<input
+            type="date"
+            [min]="draft().startDate || null"
+            [formField]="draftForm.endDate" /></label
+        ><button class="button primary" type="submit">Créer le projet</button>
+      </form>
+      <p class="helper">
+        Le projet sauvegarde vos actions : modèle choisi, personnes importées et modifications.
+      </p>
+      @if (localProjects().length) {
+        <h3>Projets sur cet appareil</h3>
+        <ul class="project-list">
+          @for (item of localProjects(); track item.id) {
+            <li>
+              <button (click)="openLocal(item.id)">
+                <strong>{{ item.name }}</strong
+                ><small
+                  >{{ item.people.length }} personne{{ item.people.length > 1 ? 's' : '' }} ·
+                  {{ item.template?.name || 'sans modèle' }}
+                  {{
+                    item.startDate ? '· ' + formatPeriod(item.startDate, item.endDate) : ''
+                  }}</small
+                >
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (serverProjects().length) {
+        <h3>Projets du serveur</h3>
+        <ul class="project-list">
+          @for (item of serverProjects(); track item.id) {
+            <li>
+              <button (click)="openServer(item.id)">
+                <strong>{{ item.name }}</strong
+                ><small
+                  >{{ item.count }} personne{{ item.count > 1 ? 's' : '' }}
+                  {{ item.event ? '· ' + item.event : '' }}
+                  {{
+                    item.startDate ? '· ' + formatPeriod(item.startDate, item.endDate) : ''
+                  }}</small
+                >
+              </button>
+            </li>
+          }
+        </ul>
+      } @else if (!session.token()) {
+        <p class="helper">
+          <button class="link-button" (click)="session.loginOpen.set(true)">Connectez-vous</button
+          >pour retrouver les projets et les modèles enregistrés sur le serveur.
+        </p>
+      }
+    </section>
+  }
+  <footer class="workspace-footer">
+    <span role="status" aria-live="polite">{{ status() }}</span>
+    @if (deleted()) {
+      <button (click)="undo()">Annuler la suppression</button>
+    }
+  </footer>
+</main>
+
+@if (template(); as t) {
+  <div class="print-sheets" #printArea>
+    @if (grid(); as g) {
+      @for (sheet of printSheets(); track $index) {
+        <div class="sheet" [style.width.mm]="g.pageWidth" [style.height.mm]="g.pageHeight">
+          @for (slot of sheet.slots; track slot.person.id) {
+            <app-badge-view
+              class="slot"
+              [badge]="t"
+              [side]="sheet.side"
+              [person]="slot.person"
+              [qr]="printQr()[slot.person.id]"
+              [width]="g.badgeWidth + 'mm'"
+              [style.left.mm]="slot.x"
+              [style.top.mm]="slot.y"
+            />
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (editing(); as person) {
+    <dialog
+      #editDialog
+      class="modal-overlay"
+      aria-labelledby="edit-title"
+      (cancel)="editingId.set(null)"
+    >
+      <section class="modal">
+        <button class="modal-close" aria-label="Fermer" (click)="editingId.set(null)">×</button>
+        <div class="eyebrow">ACCRÉDITATION</div>
+        <h2 id="edit-title">{{ displayName(person) }}</h2>
+        <div class="input-row">
+          <label
+            >Nom<input
+              maxlength="200"
+              autocomplete="off"
+              [value]="person.lastname"
+              (input)="text(person, 'lastname', $event)" /></label
+          ><label
+            >Prénom<input
+              maxlength="200"
+              autocomplete="off"
+              [value]="person.firstname"
+              (input)="text(person, 'firstname', $event)"
+          /></label>
+        </div>
+        <label class="spaced"
+          >Fonction<input
+            maxlength="200"
+            autocomplete="off"
+            [value]="person.function"
+            (input)="text(person, 'function', $event)"
+        /></label>
+        @if (zones().length) {
+          @let granted = access(person);
+          <fieldset class="group">
+            <legend>Zones</legend>
+            <label class="toggle-row"
+              ><span>Tout accès</span
+              ><input
+                type="checkbox"
+                [checked]="granted === 'all'"
+                (change)="toggleAllAccess(person, $event)"
+            /></label>
+            <div class="zone-toggles">
+              @for (zone of zones(); track zone.label) {
+                <button
+                  type="button"
+                  class="zone-toggle"
+                  [style.--chip]="zone.color"
+                  [style.--chip-text]="contrast(zone.color)"
+                  [attr.aria-pressed]="hasZone(person, zone.label)"
+                  [attr.aria-label]="'Zone ' + zone.label"
+                  [disabled]="granted === 'all'"
+                  (click)="toggleZone(person, zone.label)"
+                >
+                  {{ zone.label }}
+                </button>
+              }
+            </div>
+          </fieldset>
+        }
+        @if (codes().length) {
+          <fieldset class="group">
+            <legend>Codes d’accès et mentions</legend>
+            @for (code of codes(); track code) {
+              <label class="check-row"
+                ><input
+                  type="checkbox"
+                  [checked]="person.codes.includes(code)"
+                  (change)="toggleCode(person, code)"
+                /><span
+                  ><strong>{{ code }}</strong
+                  ><small>{{ codeFields()[code] }}</small></span
+                ></label
+              >
+            }
+          </fieldset>
+        }
+        @if (hasPhoto()) {
+          <fieldset class="group">
+            <legend>Photo</legend>
+            <div class="photo-row">
+              @if (person.photo) {
+                <img [src]="person.photo" alt="Photo actuelle" width="56" height="68" />
+              }
+              <div>
+                <label class="button secondary file-button"
+                  >Importer une photo<input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    (change)="photo(person, $event)"
+                /></label>
+                @if (person.photo) {
+                  <button class="link-button" (click)="updatePerson(person.id, { photo: '' })">
+                    Retirer la photo
+                  </button>
+                }
+              </div>
+            </div>
+            <label
+              >Ou adresse https de l’image<input
+                type="url"
+                placeholder="https://…"
+                [value]="person.photo.startsWith('https://') ? person.photo : ''"
+                (change)="photoUrl(person, $event)"
+            /></label>
+          </fieldset>
+        }
+        @if (hasQr()) {
+          <label class="spaced"
+            >Identifiant du QR code<span class="readonly-value">{{ person.id }}</span></label
+          >
+        }
+        <div class="modal-actions">
+          <button class="delete-button" (click)="removePerson(person)">Supprimer</button>
+          <button class="button secondary" (click)="editingId.set(null)">Fermer</button>
+          <button class="button primary" (click)="previewId.set(person.id)">
+            Voir l’accréditation
+          </button>
+        </div>
+      </section>
+    </dialog>
+  }
+
+  @if (previewed(); as person) {
+    <dialog
+      #previewDialog
+      class="modal-overlay"
+      aria-labelledby="preview-title"
+      (cancel)="previewId.set(null)"
+    >
+      <section class="modal preview-modal">
+        <button class="modal-close" aria-label="Fermer l’aperçu" (click)="previewId.set(null)">
+          ×
+        </button>
+        <div class="eyebrow">ACCRÉDITATION FINALE</div>
+        <h2 id="preview-title">{{ displayName(person) }}</h2>
+        <div class="faces">
+          <figure>
+            <app-badge-view
+              [badge]="t"
+              [person]="person"
+              [width]="t.duplex ? 'min(300px, 38vw)' : 'min(340px, 70vw)'"
+            />
+            <figcaption>Recto</figcaption>
+          </figure>
+          @if (t.duplex) {
+            <figure>
+              <app-badge-view [badge]="t" [person]="person" side="back" width="min(300px, 38vw)" />
+              <figcaption>Verso</figcaption>
+            </figure>
+          }
+        </div>
+        <div class="modal-actions">
+          @if (editingId() !== person.id) {
+            <button
+              class="button secondary"
+              (click)="editingId.set(person.id); previewId.set(null)"
+            >
+              Modifier
+            </button>
+          }
+          <button class="button primary" (click)="previewId.set(null)">Fermer</button>
+        </div>
+      </section>
+    </dialog>
+  }
+}

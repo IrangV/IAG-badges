@@ -1,0 +1,76 @@
+@use '../ui/ui';
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 0;
+}
+main:focus {
+  outline: 0;
+}
+main > * {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.page-heading {
+  margin-bottom: 14px;
+}
+h1 {
+  font-size: 21px;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+h2 {
+  font-size: 14px;
+  margin: 0 0 6px;
+  font-weight: 650;
+}
+.card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 18px 20px 20px;
+}
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+thead th {
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  font-weight: 650;
+  background: #fafbf8;
+}
+tbody th {
+  font-weight: 650;
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+select {
+  margin: 0;
+}

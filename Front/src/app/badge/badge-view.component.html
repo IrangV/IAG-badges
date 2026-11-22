@@ -1,0 +1,136 @@
+@let current = badge();
+<div
+  class="badge"
+  [style.width]="width()"
+  [style.aspect-ratio]="current.width + ' / ' + current.height"
+  [style.background-image]="
+    current.backgrounds[side()] ? 'url(' + current.backgrounds[side()] + ')' : null
+  "
+>
+  @if (!current.backgrounds[side()] && side() === 'front') {
+    <div class="badge-art" aria-hidden="true">
+      <div class="arc arc-one"></div>
+      <div class="arc arc-two"></div>
+      <span>2026</span>
+    </div>
+  }
+  @for (field of fields(); track field.id) {
+    <div
+      class="badge-field"
+      [class.photo-field]="field.kind === 'photo'"
+      [class.qr-field]="field.kind === 'qr'"
+      [class.access-field]="field.kind === 'access'"
+      [class.zones-field]="field.kind === 'zones'"
+      [style.left.%]="field.x"
+      [style.top.%]="field.y"
+      [style.width.%]="field.width"
+      [style.height.%]="field.height"
+      [style.--print-size]="field.size"
+      [style.color]="field.color"
+      [style.rotate.deg]="field.kind === 'access' ? field.pastille?.rotation || null : null"
+    >
+      @if (field.kind === 'qr') {
+        @if (qrSource()) {
+          <img [src]="qrSource()" alt="QR code de l’accréditation" width="256" height="256" />
+        }
+      } @else if (field.kind === 'photo') {
+        @if (isImage(field.value)) {
+          <img [src]="field.value" alt="Portrait" width="100" height="120" />
+        } @else {
+          <svg viewBox="0 0 100 120" aria-label="Emplacement de la photo" role="img">
+            <rect width="100" height="120" fill="#e0e7df" />
+            <circle cx="50" cy="43" r="21" fill="#9aaa9b" />
+            <path d="M9 120v-12a41 41 0 0 1 82 0v12" fill="#9aaa9b" />
+          </svg>
+        }
+      } @else if (field.kind === 'zones' && zoneLayouts()[field.id]; as layout) {
+        <svg
+          [attr.viewBox]="'0 0 ' + layout.width + ' ' + layout.height"
+          role="img"
+          [attr.aria-label]="layout.label"
+        >
+          @for (zone of layout.items; track zone.label) {
+            @switch (zone.shape) {
+              @case ('round') {
+                <circle
+                  [attr.cx]="zone.x + zone.size / 2"
+                  [attr.cy]="zone.y + zone.size / 2"
+                  [attr.r]="zone.size / 2"
+                  [attr.fill]="zone.color"
+                />
+              }
+              @case ('triangle') {
+                <polygon [attr.points]="trianglePoints(zone)" [attr.fill]="zone.color" />
+              }
+              @default {
+                <rect
+                  [attr.x]="zone.x"
+                  [attr.y]="zone.y"
+                  [attr.width]="zone.size"
+                  [attr.height]="zone.size"
+                  [attr.rx]="zone.size * 0.12"
+                  [attr.fill]="zone.color"
+                />
+              }
+            }
+            <text
+              [attr.x]="zone.x + zone.size / 2"
+              [attr.y]="zone.y + zone.size * (zone.shape === 'triangle' ? 0.64 : 0.5)"
+              [attr.font-size]="zone.fontSize"
+              [attr.fill]="zone.text"
+            >
+              {{ zone.label }}
+            </text>
+          }
+          @if (layout.band; as band) {
+            <rect
+              [attr.x]="band.x"
+              [attr.y]="band.y"
+              [attr.width]="band.width"
+              [attr.height]="band.height"
+              [attr.rx]="band.radius"
+              [attr.fill]="band.color"
+              [attr.stroke]="band.border ? band.borderColor : null"
+              [attr.stroke-width]="band.border || null"
+            />
+            <text
+              [attr.x]="band.x + band.width / 2"
+              [attr.y]="band.y + band.height / 2"
+              [attr.font-size]="band.fontSize"
+              [attr.font-family]="band.font"
+              [attr.fill]="band.text"
+            >
+              {{ band.label }}
+            </text>
+          }
+        </svg>
+      } @else if (field.kind === 'access' && pastilleLayouts()[field.id]; as shape) {
+        <svg
+          class="pastille-shape"
+          [attr.viewBox]="'0 0 ' + shape.width + ' ' + shape.height"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            [attr.d]="shape.path"
+            [attr.fill]="shape.fill"
+            [attr.stroke]="shape.stroke"
+            [attr.stroke-width]="shape.strokeWidth || null"
+            [attr.stroke-dasharray]="shape.dash"
+          />
+          @if (shape.double && shape.stroke) {
+            <path
+              [attr.d]="shape.path"
+              fill="none"
+              [attr.stroke]="shape.fill"
+              [attr.stroke-width]="shape.strokeWidth / 3"
+            />
+          }
+        </svg>
+        <span [class.triangle-text]="field.pastille?.shape === 'triangle'">{{ field.value }}</span>
+      } @else {
+        <span>{{ field.value }}</span>
+      }
+    </div>
+  }
+</div>
