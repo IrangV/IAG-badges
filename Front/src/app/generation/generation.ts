@@ -49,7 +49,7 @@ export const emptyPerson = (): Person => ({
 // Modèle importé (JSON exporté par l’éditeur) ou reçu du serveur : forme minimale vérifiée ici,
 // le serveur valide le reste à l’enregistrement du projet.
 export function readTemplate(data: unknown): Badge | null {
-  const badge = data as Badge & { id?: string };
+  const badge = data as Badge & { id?: string; meta?: unknown };
   if (
     !badge ||
     typeof badge !== 'object' ||
@@ -59,7 +59,8 @@ export function readTemplate(data: unknown): Badge | null {
     typeof badge.height !== 'number'
   )
     return null;
-  const { id: _, ...rest } = badge;
+  // « meta » : autorisations renvoyées par l’API, hors du document (refusées à l’enregistrement).
+  const { id: _, meta: __, ...rest } = badge;
   return normalize({
     ...rest,
     name: rest.name || 'Modèle sans nom',

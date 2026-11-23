@@ -13,8 +13,20 @@ import {
 import { form, FormField, required, min, max, maxLength, readonly } from '@angular/forms/signals';
 import QRCode from 'qrcode';
 import { IconComponent } from './icon.component';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Session } from '../session';
 import { readTemplate } from '../generation/generation';
+import {
+  AccessEntry,
+  AccessLevel,
+  ADMIN_ROLE,
+  apiError,
+  levelNames,
+  ServerTemplate,
+  UserAccount,
+  UserGroup,
+  userLabel,
+} from '../templates/access';
 import {
   Badge,
   BadgeField,
@@ -111,16 +123,51 @@ export class EditorPage {
     return Math.max(120, Math.round(fit * (this.zoom() / 100)));
   });
   sections = signal<Record<string, boolean>>(this.restoreSections());
-  private session = inject(Session);
+  session = inject(Session);
+  private router = inject(Router);
+  // « Éditer » depuis « Mes modèles » : /?modele=<id>, ouvert dès que la liste du serveur est chargée.
+  private pendingOpen = inject(ActivatedRoute).snapshot.queryParamMap.get('modele');
   token = this.session.token;
   grants = this.session.grants;
   busy = signal(false);
   modelId = signal(localStorage.getItem('eventflow-model-id') || 'default');
-  models = signal<(Badge & { id: string })[]>([]);
+  models = signal<ServerTemplate[]>([]);
   modelsOpen = signal(false);
   modelsLoading = signal(false);
   modelsError = signal('');
   modelsDialog = viewChild<ElementRef<HTMLDialogElement>>('modelsDialog');
+  // Modèle serveur correspondant au brouillon (absent : jamais enregistré, copie ou import).
+  current = computed(() => this.models().find((m) => m.id === this.modelId()));
+  readOnly = computed(() => this.current()?.meta?.access === 'read');
+  // Fenêtre « Enregistrer » : mise à jour ou nouveau modèle, et autorisations.
+  saveOpen = signal(false);
+  saveDialog = viewChild<ElementRef<HTMLDialogElement>>('saveDialog');
+  saveMode = signal<'update' | 'new'>('new');
+  saveName = signal('');
+  saveError = signal('');
+  accessLoading = signal(false);
+  access = signal<AccessEntry[]>([]);
+  groups = signal<UserGroup[]>([]);
+  users = signal<UserAccount[]>([]);
+  principal = signal('');
+  principalLevel = signal<AccessLevel>('read');
+  levelNames = levelNames;
+  userLabel = userLabel;
+  canUpdate = computed(() => this.current()?.meta?.access === 'write');
+  // Partager : un administrateur, sur un nouveau modèle ou sur un modèle dont il gère les droits.
+  canShare = computed(
+    () => this.session.admin() && (this.saveMode() === 'new' || !!this.current()?.meta?.manage),
+  );
+  // Utilisateurs et groupes pas encore dans la liste des autorisations (jamais soi-même).
+  principals = computed(() => {
+    const taken = new Set(this.access().map((e) => `${e.type}:${e.id}`));
+    return {
+      groups: this.groups().filter((g) => !taken.has('group:' + g.id)),
+      users: this.users().filter(
+        (u) => u.username !== this.session.username() && !taken.has('user:' + u.username),
+      ),
+    };
+  });
   deleted: BadgeField | undefined;
   readonly library: { kind: Kind; label: string; symbol: string }[] = [
     { kind: 'photo', label: 'Photo', symbol: '▧' },
@@ -156,14 +203,16 @@ export class EditorPage {
       observer.observe(element);
       onCleanup(() => observer.disconnect());
     });
-    // Connexion depuis la fenêtre « Ouvrir » : la liste se charge dès que la session est prête.
+    // Dès que la session est prête : liste des modèles (droits du brouillon ouvert, fenêtre « Ouvrir »).
     effect(() => {
       if (!this.session.username()) this.models.set([]);
-      else if (untracked(this.modelsOpen)) void this.loadModels();
+      else if (this.session.allows('templates', 'read')) untracked(() => void this.loadModels());
     });
     afterRenderEffect(() => {
-      const dialog = this.modelsDialog()?.nativeElement;
-      if (dialog && !dialog.open) dialog.showModal();
+      for (const ref of [this.modelsDialog(), this.saveDialog()]) {
+        const dialog = ref?.nativeElement;
+        if (dialog && !dialog.open) dialog.showModal();
+      }
     });
     effect(() => {
       const message = this.session.message();
@@ -630,36 +679,65 @@ export class EditorPage {
     try {
       const response = await this.session.api('/api/templates');
       if (!response.ok) throw Error();
-      const models: (Badge & { id: string })[] = await response.json();
+      const models: ServerTemplate[] = await response.json();
       this.models.set(
         models.filter(
           (model) =>
             model.fields && model.backgrounds && model.format && model.width && model.height,
         ),
       );
+      if (this.pendingOpen) {
+        const model = this.models().find((m) => m.id === this.pendingOpen);
+        this.pendingOpen = null;
+        void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+        if (model) this.openModel(model);
+        else this.status.set('Ce modèle est introuvable ou ne vous est pas partagé.');
+      }
     } catch {
       this.modelsError.set('Impossible de charger les modèles depuis le serveur.');
     } finally {
       this.modelsLoading.set(false);
     }
   }
-  openModel(model: Badge & { id: string }) {
+  openModel(model: ServerTemplate) {
+    const badge = readTemplate(structuredClone(model));
+    if (!badge) return;
     this.modelsOpen.set(false);
-    const { id, ...badge } = model;
-    this.modelId.set(id);
-    localStorage.setItem('eventflow-model-id', id);
-    this.badge.set(normalize(structuredClone(badge)));
+    this.useModelId(model.id);
+    this.badge.set(badge);
     this.side.set('front');
     this.selectedId.set(badge.fields[0]?.id || '');
-    this.status.set('Modèle chargé. Le précédent brouillon a été remplacé.');
+    this.status.set(
+      model.meta?.access === 'read'
+        ? 'Modèle chargé en lecture seule : enregistrez vos modifications comme nouveau modèle.'
+        : 'Modèle chargé. Le précédent brouillon a été remplacé.',
+    );
   }
-  duplicateModel() {
-    const id = crypto.randomUUID().replaceAll('-', '');
+  private useModelId(id: string) {
     this.modelId.set(id);
     localStorage.setItem('eventflow-model-id', id);
+  }
+  private newId() {
+    return crypto.randomUUID().replaceAll('-', '');
+  }
+  newModel() {
+    this.useModelId(this.newId());
+    this.badge.set(structuredClone(initial));
+    this.side.set('front');
+    this.selectedId.set(initial.fields[0]?.id || '');
+    this.status.set('Nouveau modèle. Enregistrez-le pour le créer sur le serveur.');
+  }
+  duplicateModel() {
+    this.useModelId(this.newId());
     this.badge.update((b) => ({ ...b, name: b.name + ' — copie' }));
     this.status.set('Copie créée. Enregistrez pour la synchroniser.');
   }
+  ownerLabel(model: ServerTemplate) {
+    const meta = model.meta;
+    if (!meta?.owner) return 'Modèle partagé';
+    return meta.owner === this.session.username() ? 'Mon modèle' : `De ${meta.ownerName}`;
+  }
+  // Fenêtre « Enregistrer » : vérifie le brouillon puis propose la mise à jour ou un nouveau modèle.
   async save() {
     if (this.settings().invalid()) {
       this.status.set('Vérifiez le nom et les dimensions du badge (30 à 500 mm).');
@@ -680,19 +758,136 @@ export class EditorPage {
       this.status.set('Brouillon enregistré localement. Connectez-vous pour synchroniser.');
       return;
     }
-    this.busy.set(true);
+    this.saveError.set('');
+    this.saveName.set(this.badge().name);
+    this.access.set([]);
+    this.principal.set('');
+    this.saveOpen.set(true);
+    // Liste à jour : savoir si le brouillon existe sur le serveur et avec quels droits.
+    await this.loadModels();
+    if (this.session.admin()) void this.loadPrincipals();
+    this.setSaveMode(this.canUpdate() ? 'update' : 'new');
+  }
+  closeSave() {
+    if (!this.busy()) this.saveOpen.set(false);
+  }
+  setSaveMode(mode: 'update' | 'new') {
+    this.saveMode.set(mode);
+    this.saveError.set('');
+    this.access.set([]);
+    // Mise à jour : on repart des autorisations enregistrées ; nouveau modèle : privé par défaut.
+    if (mode === 'update' && this.canShare()) void this.loadAccess();
+  }
+  private async loadAccess() {
+    this.accessLoading.set(true);
     try {
-      const response = await this.session.api('/api/templates/' + this.modelId(), {
+      const response = await this.session.api(`/api/templates/${this.modelId()}/access`);
+      if (!response.ok) throw Error(await apiError(response, ''));
+      this.access.set((await response.json()).entries);
+    } catch (error) {
+      this.saveError.set(
+        (error as Error).message || 'Impossible de charger les autorisations du modèle.',
+      );
+    } finally {
+      this.accessLoading.set(false);
+    }
+  }
+  private async loadPrincipals() {
+    try {
+      const [groups, users] = await Promise.all([
+        this.session.api('/api/groups'),
+        this.session.api('/api/participants'),
+      ]);
+      if (!groups.ok || !users.ok) throw Error();
+      this.groups.set(await groups.json());
+      this.users.set(await users.json());
+    } catch {
+      this.saveError.set('Impossible de charger les utilisateurs et les groupes.');
+    }
+  }
+  // Seuls les administrateurs peuvent recevoir l’écriture (les groupes : pour leurs membres admin).
+  canGrantWrite(entry: { type: 'user' | 'group'; id: string }) {
+    return (
+      entry.type === 'group' ||
+      this.users().find((u) => u.username === entry.id)?.role === ADMIN_ROLE
+    );
+  }
+  addAccess() {
+    const [type, ...rest] = this.principal().split(':');
+    const id = rest.join(':');
+    if (type !== 'user' && type !== 'group') return;
+    const name =
+      type === 'group'
+        ? this.groups().find((g) => g.id === id)?.name
+        : this.users().find((u) => u.username === id);
+    if (!name) return;
+    const level = this.canGrantWrite({ type, id }) ? this.principalLevel() : 'read';
+    this.access.update((entries) => [
+      ...entries,
+      { type, id, level, name: typeof name === 'string' ? name : userLabel(name) },
+    ]);
+    this.principal.set('');
+    this.principalLevel.set('read');
+  }
+  setLevel(entry: AccessEntry, level: string) {
+    if (level !== 'read' && level !== 'write') return;
+    this.access.update((entries) =>
+      entries.map((e) => (e.type === entry.type && e.id === entry.id ? { ...e, level } : e)),
+    );
+  }
+  removeAccess(entry: AccessEntry) {
+    this.access.update((entries) =>
+      entries.filter((e) => !(e.type === entry.type && e.id === entry.id)),
+    );
+  }
+  async confirmSave() {
+    const name = this.saveName().trim();
+    if (!name) {
+      this.saveError.set('Donnez un nom au modèle.');
+      return;
+    }
+    const update = this.saveMode() === 'update' && this.canUpdate();
+    const share = this.canShare();
+    const id = update ? this.modelId() : this.newId();
+    this.busy.set(true);
+    this.saveError.set('');
+    try {
+      const response = await this.session.api('/api/templates/' + id, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.badge()),
+        body: JSON.stringify({ ...this.badge(), name }),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok)
+        throw Error(await apiError(response, 'Enregistrement du modèle impossible.'));
+      this.useModelId(id);
+      this.badge.update((b) => ({ ...b, name }));
+      if (share) {
+        const entries = this.access().map(({ type, id, level }) => ({ type, id, level }));
+        const saved = await this.session.api(`/api/templates/${id}/access`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entries }),
+        });
+        if (!saved.ok) {
+          // Le modèle est enregistré : on reste en mise à jour pour corriger les autorisations.
+          await this.loadModels();
+          this.saveMode.set('update');
+          throw Error(
+            'Modèle enregistré, mais autorisations refusées : ' +
+              (await apiError(saved, 'erreur inconnue.')),
+          );
+        }
+      }
       await this.loadModels();
-      this.status.set('Modèle enregistré sur le serveur');
-    } catch {
+      this.saveOpen.set(false);
       this.status.set(
-        'Synchronisation impossible. Votre brouillon reste enregistré sur cet appareil.',
+        update ? 'Modèle mis à jour sur le serveur' : 'Nouveau modèle enregistré sur le serveur',
+      );
+    } catch (error) {
+      // TypeError : serveur injoignable (message du navigateur, en anglais).
+      this.saveError.set(
+        (!(error instanceof TypeError) && (error as Error).message) ||
+          'Synchronisation impossible. Votre brouillon reste enregistré sur cet appareil.',
       );
     } finally {
       this.busy.set(false);

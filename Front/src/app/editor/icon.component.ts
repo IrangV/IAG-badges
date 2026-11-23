@@ -10,6 +10,7 @@ const paths: Record<string, string> = {
   access: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M8 12l3 3 5-6',
   badge: 'M5 4h14v17H5z M9 4V2h6v2 M9 9h6 M8 14h8 M8 17h5',
   open: 'M3 7V5h6l2 2h8v3 M3 7v12h16l3-9H6l-3 9',
+  new: 'M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6 M9 14h6',
   save: 'M5 3h11l3 3v15H5z M8 3v5h7V3 M8 21v-7h8v7',
   duplicate: 'M9 9h11v11H9z M5 15H4V4h11v1',
   export: 'M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3',

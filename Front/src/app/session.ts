@@ -8,6 +8,8 @@ export class Session {
   username = signal('');
   name = signal('');
   grants = signal<Grants>({});
+  // Rôle « admin » : groupes, partage des modèles et écriture sur les modèles partagés.
+  admin = signal(false);
   loginOpen = signal(false);
   busy = signal(false);
   message = signal('');
@@ -53,6 +55,7 @@ export class Session {
       this.grants.set(me.grants);
       this.username.set(me.username);
       this.name.set(me.name);
+      this.admin.set(!!me.admin);
       if (!Object.keys(me.grants).length)
         this.message.set(
           'Compte connecté sans droit. Un administrateur doit vous attribuer un rôle.',
@@ -98,6 +101,7 @@ export class Session {
     this.username.set('');
     this.name.set('');
     this.grants.set({});
+    this.admin.set(false);
     sessionStorage.removeItem('eventflow-token');
   }
 }

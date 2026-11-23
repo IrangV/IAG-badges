@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from pwdlib import PasswordHash
-from sqlalchemy import JSON, String, create_engine, inspect, select
+from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint, and_, create_engine, delete, inspect, or_, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 
 
@@ -47,6 +47,34 @@ class Template(Base):
     __tablename__ = 'templates'
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     data: Mapped[dict] = mapped_column(JSON)
+    # Créateur du modèle. NULL : modèle antérieur aux autorisations, visible de tous les rôles qui
+    # lisent les modèles (comportement historique) jusqu’à ce qu’un administrateur le partage.
+    owner: Mapped[str | None] = mapped_column(String(120), default=None)
+
+
+class TemplateAccess(Base):
+    """Accès accordé par le propriétaire d’un modèle à un utilisateur ou à l’un de ses groupes."""
+    __tablename__ = 'template_access'
+    template_id: Mapped[str] = mapped_column(String(32), ForeignKey('templates.id'), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(5), primary_key=True)  # « user » ou « group »
+    principal: Mapped[str] = mapped_column(String(120), primary_key=True)  # username ou id du groupe
+    level: Mapped[str] = mapped_column(String(5))  # « read » ou « write »
+
+
+class Group(Base):
+    """Groupe d’utilisateurs propre à l’administrateur qui l’a créé."""
+    # « groups » est un mot réservé de MySQL 8.
+    __tablename__ = 'user_groups'
+    __table_args__ = (UniqueConstraint('owner', 'name'),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(150))
+
+
+class GroupMember(Base):
+    __tablename__ = 'group_members'
+    group_id: Mapped[str] = mapped_column(String(32), ForeignKey('user_groups.id'), primary_key=True)
+    username: Mapped[str] = mapped_column(String(120), primary_key=True)
 
 
 class Project(Base):
@@ -100,6 +128,7 @@ async def authorization(request: Request, call_next):
                 return JSONResponse({'detail': 'Session invalide'}, status_code=401)
             request.state.grants = role.grants
             request.state.username = user.username
+            request.state.role = user.role
             request.state.name = user.name or user.username
         resource = request.url.path.split('/')[2]
         action = 'read' if request.method == 'GET' else 'write'
@@ -254,7 +283,16 @@ def health():
 
 @app.get('/api/me')
 def me(request: Request):
-    return {'username': request.state.username, 'name': request.state.name, 'grants': request.state.grants}
+    return {'username': request.state.username, 'name': request.state.name, 'grants': request.state.grants, 'admin': is_admin(request)}
+
+
+# Rôle « administrateur » au sens des autorisations de modèles : seul à pouvoir créer des groupes,
+# partager un modèle et recevoir un accès en écriture sur le modèle d’un autre.
+ADMIN_ROLE = 'admin'
+
+
+def is_admin(request):
+    return request.state.role == ADMIN_ROLE
 
 
 HexColor = Annotated[str, Field(pattern='^#[0-9a-fA-F]{6}$')]
@@ -394,9 +432,47 @@ def allowed_path(grants, resource, action, path):
     return any(allows(grants, resource, action, '.'.join(parts[:i])) for i in range(1, len(parts) + 1))
 
 
+def shared_levels(db, username):
+    """Niveaux d’accès accordés à l’utilisateur, directement ou via ses groupes, par modèle."""
+    groups = select(GroupMember.group_id).where(GroupMember.username == username)
+    rows = db.execute(select(TemplateAccess.template_id, TemplateAccess.level).where(or_(
+        and_(TemplateAccess.kind == 'user', TemplateAccess.principal == username),
+        and_(TemplateAccess.kind == 'group', TemplateAccess.principal.in_(groups)),
+    )))
+    levels = {}
+    for template_id, level in rows:
+        if levels.get(template_id) != 'write':
+            levels[template_id] = level
+    return levels
+
+
+def template_level(request, row, levels):
+    """« write », « read » ou None (modèle invisible) pour l’utilisateur de la requête."""
+    if row.owner is None or row.owner == request.state.username:
+        return 'write'
+    level = levels.get(row.id)
+    # Un non-administrateur n’a jamais que la lecture (et donc la génération), même via un groupe.
+    return 'read' if level and not is_admin(request) else level
+
+
+def template_meta(request, db, row, level):
+    owner = db.get(User, row.owner) if row.owner else None
+    return {
+        'owner': row.owner, 'ownerName': (owner.name or owner.username) if owner else (row.owner or ''), 'access': level,
+        # Gérer les autorisations : le propriétaire, ou tout administrateur pour un modèle historique.
+        'manage': is_admin(request) and row.owner in (None, request.state.username),
+    }
+
+
+def template_view(request, db, row, level):
+    return {'id': row.id, **filter_template(row.data, request.state.grants), 'meta': template_meta(request, db, row, level)}
+
+
 @app.get('/api/templates')
 def templates(request: Request, db: DB):
-    return [{'id': row.id, **filter_template(row.data, request.state.grants)} for row in db.scalars(select(Template))]
+    levels = shared_levels(db, request.state.username)
+    rows = [(row, template_level(request, row, levels)) for row in db.scalars(select(Template).order_by(Template.id))]
+    return [template_view(request, db, row, level) for row, level in rows if level]
 
 
 def template_data(body: BadgeTemplate):
@@ -415,6 +491,13 @@ def save_template(template_id: str, body: BadgeTemplate, request: Request, db: D
         raise HTTPException(422, 'Identifiant de modèle invalide')
     data = template_data(body)
     previous = db.get(Template, template_id)
+    if previous:
+        level = template_level(request, previous, shared_levels(db, request.state.username))
+        # Un modèle invisible ne se révèle pas, et ne peut pas non plus être écrasé.
+        if not level:
+            raise HTTPException(404, 'Modèle introuvable')
+        if level != 'write':
+            raise HTTPException(403, 'Modèle en lecture seule : enregistrez-le comme nouveau modèle')
     for path in changed_paths(previous.data if previous else {}, data):
         if not allowed_path(request.state.grants, 'templates', 'write', path):
             raise HTTPException(403, f'Champ interdit : {path}')
@@ -423,10 +506,201 @@ def save_template(template_id: str, body: BadgeTemplate, request: Request, db: D
             raise HTTPException(422, 'Un champ dépasse du badge')
     if previous:
         previous.data = data
+        row = previous
     else:
-        db.add(Template(id=template_id, data=data))
+        row = Template(id=template_id, data=data, owner=request.state.username)
+        db.add(row)
     db.commit()
-    return {'id': template_id, **filter_template(data, request.state.grants)}
+    return template_view(request, db, row, 'write')
+
+
+class RenameBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    name: str = Field(min_length=1, max_length=150)
+
+
+def visible_template(template_id, request, db):
+    row = db.get(Template, template_id)
+    level = template_level(request, row, shared_levels(db, request.state.username)) if row else None
+    if not level:
+        raise HTTPException(404, 'Modèle introuvable')
+    return row, level
+
+
+@app.patch('/api/templates/{template_id}')
+def rename_template(template_id: str, body: RenameBody, request: Request, db: DB):
+    row, level = visible_template(template_id, request, db)
+    if level != 'write':
+        raise HTTPException(403, 'Modèle en lecture seule')
+    if not allowed_path(request.state.grants, 'templates', 'write', 'name'):
+        raise HTTPException(403, 'Champ interdit : name')
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, 'Donnez un nom au modèle')
+    # Nouveau dict : SQLAlchemy ne détecte pas la modification en place d’une colonne JSON.
+    row.data = {**row.data, 'name': name}
+    db.commit()
+    return template_view(request, db, row, level)
+
+
+@app.delete('/api/templates/{template_id}', status_code=204)
+def delete_template(template_id: str, request: Request, db: DB):
+    row, level = visible_template(template_id, request, db)
+    # Supprimer revient à retirer le modèle à tous ceux qui le partagent : réservé à qui gère ses droits.
+    if not template_meta(request, db, row, level)['manage']:
+        raise HTTPException(403, 'Seul le propriétaire administrateur du modèle peut le supprimer')
+    db.execute(delete(TemplateAccess).where(TemplateAccess.template_id == row.id))
+    db.delete(row)
+    db.commit()
+    return Response(status_code=204)
+
+
+class AccessEntry(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    type: Literal['user', 'group']
+    id: str = Field(min_length=1, max_length=120)
+    level: Literal['read', 'write']
+
+
+class AccessBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    entries: list[AccessEntry] = Field(default=[], max_length=500)
+
+
+def managed_template(template_id, request, db):
+    row = db.get(Template, template_id)
+    level = template_level(request, row, shared_levels(db, request.state.username)) if row else None
+    if not level:
+        raise HTTPException(404, 'Modèle introuvable')
+    if not template_meta(request, db, row, level)['manage']:
+        raise HTTPException(403, 'Seul le propriétaire administrateur du modèle gère ses autorisations')
+    return row
+
+
+def access_view(db, row):
+    entries = []
+    for entry in db.scalars(select(TemplateAccess).where(TemplateAccess.template_id == row.id).order_by(TemplateAccess.kind, TemplateAccess.principal)):
+        if entry.kind == 'user':
+            user = db.get(User, entry.principal)
+            name = (user.name or user.username) if user else entry.principal
+        else:
+            group = db.get(Group, entry.principal)
+            name = group.name if group else entry.principal
+        entries.append({'type': entry.kind, 'id': entry.principal, 'level': entry.level, 'name': name})
+    return {'owner': row.owner, 'entries': entries}
+
+
+@app.get('/api/templates/{template_id}/access')
+def template_access(template_id: str, request: Request, db: DB):
+    return access_view(db, managed_template(template_id, request, db))
+
+
+@app.put('/api/templates/{template_id}/access')
+def save_template_access(template_id: str, body: AccessBody, request: Request, db: DB):
+    row = managed_template(template_id, request, db)
+    me = request.state.username
+    seen = set()
+    for entry in body.entries:
+        if (entry.type, entry.id) in seen:
+            raise HTTPException(422, 'Chaque utilisateur ou groupe ne peut apparaître qu’une fois')
+        seen.add((entry.type, entry.id))
+        if entry.type == 'user':
+            user = db.get(User, entry.id)
+            if not user:
+                raise HTTPException(422, f'Utilisateur inconnu : {entry.id}')
+            if user.username == me:
+                raise HTTPException(422, 'Le propriétaire a déjà tous les droits sur son modèle')
+            if entry.level == 'write' and user.role != ADMIN_ROLE:
+                raise HTTPException(422, f'{user.name or user.username} n’est pas administrateur : accès en lecture seulement')
+        else:
+            group = db.get(Group, entry.id)
+            # On ne partage qu’avec ses propres groupes.
+            if not group or group.owner != me:
+                raise HTTPException(422, f'Groupe inconnu : {entry.id}')
+    # Partager un modèle historique en fait le modèle de l’administrateur qui le partage.
+    row.owner = me
+    db.execute(delete(TemplateAccess).where(TemplateAccess.template_id == row.id))
+    db.add_all(TemplateAccess(template_id=row.id, kind=entry.type, principal=entry.id, level=entry.level) for entry in body.entries)
+    db.commit()
+    return access_view(db, row)
+
+
+class GroupBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    name: str = Field(min_length=1, max_length=150)
+    members: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(default=[], max_length=500)
+
+
+def require_admin(request):
+    if not is_admin(request):
+        raise HTTPException(403, 'La gestion des groupes est réservée aux administrateurs')
+
+
+def group_view(db, group):
+    members = []
+    for username in db.scalars(select(GroupMember.username).where(GroupMember.group_id == group.id)):
+        user = db.get(User, username)
+        members.append({'username': username, 'name': (user.name or user.username) if user else username})
+    return {'id': group.id, 'name': group.name, 'members': sorted(members, key=lambda m: m['name'].lower())}
+
+
+def own_group(group_id, request, db):
+    group = db.get(Group, group_id)
+    # Les groupes des autres administrateurs n’existent pas pour vous.
+    if not group or group.owner != request.state.username:
+        raise HTTPException(404, 'Groupe introuvable')
+    return group
+
+
+def write_group(group, body, db):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, 'Donnez un nom au groupe')
+    if db.scalar(select(Group).where(Group.owner == group.owner, Group.name == name, Group.id != group.id)):
+        raise HTTPException(409, 'Vous avez déjà un groupe de ce nom')
+    members = list(dict.fromkeys(body.members))
+    for username in members:
+        if not db.get(User, username):
+            raise HTTPException(422, f'Utilisateur inconnu : {username}')
+    group.name = name
+    db.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
+    db.add_all(GroupMember(group_id=group.id, username=username) for username in members)
+
+
+@app.get('/api/groups')
+def groups(request: Request, db: DB):
+    require_admin(request)
+    return [group_view(db, group) for group in db.scalars(select(Group).where(Group.owner == request.state.username).order_by(Group.name))]
+
+
+@app.post('/api/groups', status_code=201)
+def create_group(body: GroupBody, request: Request, db: DB):
+    require_admin(request)
+    group = Group(id=secrets.token_hex(16), owner=request.state.username, name='')
+    write_group(group, body, db)
+    db.add(group)
+    db.commit()
+    return group_view(db, group)
+
+
+@app.put('/api/groups/{group_id}')
+def save_group(group_id: str, body: GroupBody, request: Request, db: DB):
+    require_admin(request)
+    group = own_group(group_id, request, db)
+    write_group(group, body, db)
+    db.commit()
+    return group_view(db, group)
+
+
+@app.delete('/api/groups/{group_id}', status_code=204)
+def delete_group(group_id: str, request: Request, db: DB):
+    require_admin(request)
+    group = own_group(group_id, request, db)
+    db.execute(delete(TemplateAccess).where(TemplateAccess.kind == 'group', TemplateAccess.principal == group.id))
+    db.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
+    db.delete(group)
+    db.commit()
+    return Response(status_code=204)
 
 
 @app.get('/api/participants/{username}/qr')
@@ -617,8 +891,9 @@ def migrate(bind):
         config.attributes['connection'] = connection
         tables = inspect(connection)
         # Base créée par `create_all`, sans suivi : elle est déjà à la révision initiale.
+        # Une base `create_all` contenant déjà les tables des autorisations (tests) est à la 0002.
         if tables.has_table('users') and not tables.has_table('alembic_version'):
-            alembic_command.stamp(config, BASELINE_REVISION)
+            alembic_command.stamp(config, '0002' if tables.has_table('template_access') else BASELINE_REVISION)
         alembic_command.upgrade(config, 'head')
 
 
@@ -628,7 +903,8 @@ def bootstrap():
     with Sessions() as db:
         # Le rôle admin n’est pas modifiable par l’API : on lui redonne tous les droits, y compris ceux
         # des ressources ajoutées depuis sa création.
-        grants = {resource: {'read': ['*'], 'write': ['*']} for resource in ('templates', 'participants', 'roles', 'projects')}
+        # « groups » n’est accordé qu’au rôle admin : save_role ne connaît pas cette ressource.
+        grants = {resource: {'read': ['*'], 'write': ['*']} for resource in ('templates', 'participants', 'roles', 'projects', 'groups')}
         if admin := db.get(Role, 'admin'):
             admin.grants = grants
         else:

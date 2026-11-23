@@ -1,0 +1,140 @@
+<main id="workspace" tabindex="-1">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">ADMINISTRATION</div>
+      <h1>Mes groupes</h1>
+    </div>
+    @if (session.admin() && editing() === null) {
+      <button class="button primary" (click)="create()">Nouveau groupe</button>
+    }
+  </div>
+  <section class="card" aria-labelledby="groups-title">
+    <h2 id="groups-title">Groupes d’utilisateurs</h2>
+    <p class="muted">
+      Vos groupes ne sont visibles que de vous. Partagez un modèle avec un groupe depuis la fenêtre
+      « Enregistrer » de l’éditeur : ses membres non administrateurs n’ont que la lecture et la
+      génération.
+    </p>
+    @if (!session.admin()) {
+      <p class="muted">La gestion des groupes est réservée aux administrateurs.</p>
+    } @else {
+      @if (editing() !== null) {
+        <form class="group-form" (submit)="$event.preventDefault(); submit()">
+          <h3>{{ editing() ? 'Modifier le groupe' : 'Nouveau groupe' }}</h3>
+          <label
+            >Nom du groupe<input
+              autocomplete="off"
+              maxlength="150"
+              required
+              [value]="name()"
+              (input)="name.set($any($event.target).value)"
+          /></label>
+          <div class="member-add">
+            <label
+              >Ajouter un membre<select
+                [value]="candidate()"
+                (change)="candidate.set($any($event.target).value)"
+              >
+                <option value="">Choisir un utilisateur…</option>
+                @for (user of candidates(); track user.username) {
+                  <option [value]="user.username">
+                    {{ userLabel(user) }}{{ user.email ? ' · ' + user.email : '' }}
+                  </option>
+                }
+              </select></label
+            ><button
+              type="button"
+              class="button secondary"
+              [disabled]="!candidate()"
+              (click)="addMember()"
+            >
+              Ajouter
+            </button>
+          </div>
+          @if (members().length) {
+            <ul class="members">
+              @for (member of members(); track member) {
+                <li>
+                  {{ label(member) }}
+                  <button
+                    type="button"
+                    class="text-button"
+                    title="Retirer"
+                    [attr.aria-label]="'Retirer ' + label(member)"
+                    (click)="removeMember(member)"
+                  >
+                    ×
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">Aucun membre pour l’instant.</p>
+          }
+          @if (error()) {
+            <p role="alert" class="error">{{ error() }}</p>
+          }
+          <div class="form-actions">
+            <button type="button" class="button secondary" (click)="cancel()">Annuler</button>
+            <button type="submit" class="button primary" [disabled]="busy()">
+              {{ busy() ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+          </div>
+        </form>
+      }
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Groupe</th>
+              <th scope="col">Membres</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (group of groups(); track group.id) {
+              <tr>
+                <th scope="row">{{ group.name }}</th>
+                <td>
+                  {{ group.members.length ? '' : '—' }}
+                  @for (member of group.members; track member.username; let last = $last) {
+                    {{ member.name }}{{ last ? '' : ', ' }}
+                  }
+                </td>
+                <td class="actions">
+                  <button
+                    class="button secondary"
+                    [disabled]="busy()"
+                    [attr.aria-label]="'Modifier ' + group.name"
+                    (click)="edit(group)"
+                  >
+                    Modifier
+                  </button>
+                  <button
+                    class="button danger"
+                    [disabled]="busy()"
+                    [attr.aria-label]="
+                      (confirming() === group.id ? 'Confirmer la suppression de ' : 'Supprimer ') +
+                      group.name
+                    "
+                    (click)="remove(group)"
+                    (blur)="confirming.set('')"
+                  >
+                    {{ confirming() === group.id ? 'Confirmer ?' : 'Supprimer' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="muted">
+                  Aucun groupe. Créez-en un pour partager vos modèles.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <p role="status" class="muted">{{ status() }}</p>
+  </section>
+</main>

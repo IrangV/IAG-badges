@@ -1343,3 +1343,155 @@ input[type='range'] {
   margin: 0 0 0 6px;
   padding: 0;
 }
+.status-dot.locked {
+  background: #b07a1f;
+}
+.chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef2e6;
+  color: #4d6337;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+}
+.save-modal {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.save-modal h2 {
+  margin-bottom: 0;
+}
+.save-modal label input:not([type='radio']),
+.save-modal select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 8px 9px;
+  border: 1px solid #c5cebf;
+  border-radius: 5px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.save-modes {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.save-modes legend {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.choice:has(input:checked) {
+  border-color: var(--green);
+  background: #f5f8f0;
+}
+.choice.disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.choice input {
+  margin-top: 2px;
+  accent-color: var(--green);
+}
+.choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.choice strong {
+  font-size: 12px;
+  color: var(--ink);
+}
+.choice small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.access {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.access h3 {
+  margin: 0 0 4px;
+}
+.save-modal .access p {
+  margin: 0 0 10px;
+}
+.access-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.access-list li {
+  display: grid;
+  grid-template-columns: 1fr minmax(150px, 190px) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px 6px 10px;
+  font-size: 12px;
+}
+.access-list li + li {
+  border-top: 1px solid var(--line);
+}
+.access-list select {
+  margin: 0;
+}
+.access-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.access-who .chip {
+  margin: 0 6px 0 0;
+}
+.access-list .text-button {
+  font-size: 18px;
+  padding: 0 6px;
+}
+.save-modal .access-empty {
+  font-style: italic;
+}
+.access-add {
+  display: grid;
+  grid-template-columns: 1fr minmax(150px, 190px) auto;
+  gap: 8px;
+  align-items: end;
+}
+.save-error {
+  margin: 0;
+  color: #a1281e !important;
+}
+.save-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  .access-add,
+  .access-list li {
+    grid-template-columns: 1fr;
+  }
+}

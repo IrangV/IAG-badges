@@ -11,6 +11,12 @@ export const routes: Routes = [
         loadComponent: () => import('./editor/editor.page').then((m) => m.EditorPage),
       },
       {
+        path: 'modeles',
+        title: 'Mes modèles',
+        data: { crumb: 'Mes modèles' },
+        loadComponent: () => import('./models/models.page').then((m) => m.ModelsPage),
+      },
+      {
         path: 'generation',
         title: 'Génération d’accréditation',
         data: { crumb: 'Génération d’accréditation' },
@@ -21,6 +27,12 @@ export const routes: Routes = [
         title: 'Utilisateurs',
         data: { crumb: 'Utilisateurs' },
         loadComponent: () => import('./users/users.page').then((m) => m.UsersPage),
+      },
+      {
+        path: 'groupes',
+        title: 'Mes groupes',
+        data: { crumb: 'Mes groupes' },
+        loadComponent: () => import('./groups/groups.page').then((m) => m.GroupsPage),
       },
     ],
   },

@@ -1,11 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { Session } from '../session';
-export interface UserAccount {
-  username: string;
-  name: string;
-  email: string;
-  role: string;
-}
+import { UserAccount } from '../templates/access';
 // Attribution des rôles : les comptes Authentik arrivent sans droit (rôle « invite »).
 @Component({
   selector: 'app-users-page',

@@ -11,13 +11,29 @@
           [formField]="settings.name"
           [readOnly]="!canWrite('name')"
         /><small
-          ><span class="status-dot"></span> Brouillon <span>·</span>
+          ><span class="status-dot" [class.locked]="readOnly()"></span>
+          {{
+            readOnly()
+              ? 'Lecture seule · ' + (current()?.meta?.ownerName || 'partagé')
+              : current()
+                ? 'Enregistré'
+                : 'Brouillon'
+          }}
+          <span>·</span>
           {{ badge().format === 'custom' ? 'Personnalisé' : badge().format }} ·
           {{ badge().width }} × {{ badge().height }} mm</small
         >
       </div>
     </div>
     <div class="document-actions">
+      <button
+        class="button action-button"
+        title="Nouveau modèle"
+        aria-label="Nouveau modèle"
+        (click)="newModel()"
+      >
+        <app-icon name="new" />
+      </button>
       <button
         class="button action-button"
         title="Ouvrir un modèle enregistré"
@@ -111,10 +127,14 @@
                   [attr.aria-current]="model.id === modelId() ? 'true' : null"
                   (click)="openModel(model)"
                 >
-                  <strong>{{ model.name || 'Modèle sans nom' }}</strong
+                  <strong
+                    >{{ model.name || 'Modèle sans nom' }}
+                    @if (model.meta?.access === 'read') {
+                      <span class="chip">Lecture seule</span>
+                    }</strong
                   ><small
                     >{{ model.format === 'custom' ? 'Personnalisé' : model.format }} ·
-                    {{ model.width }} × {{ model.height }} mm</small
+                    {{ model.width }} × {{ model.height }} mm · {{ ownerLabel(model) }}</small
                   >
                 </button>
               </li>
@@ -122,6 +142,186 @@
           </ul>
         }
       </section>
+    </dialog>
+  }
+  @if (saveOpen()) {
+    <dialog
+      #saveDialog
+      class="modal-overlay"
+      aria-labelledby="save-title"
+      (cancel)="$event.preventDefault(); closeSave()"
+    >
+      <form class="models-modal save-modal" (submit)="$event.preventDefault(); confirmSave()">
+        <button type="button" class="modal-close" aria-label="Fermer" (click)="closeSave()">
+          ×
+        </button>
+        <div class="eyebrow">MODÈLES ENREGISTRÉS</div>
+        <h2 id="save-title">Enregistrer le modèle</h2>
+        <label
+          >Nom du modèle<input
+            autocomplete="off"
+            maxlength="150"
+            required
+            [value]="saveName()"
+            (input)="saveName.set($any($event.target).value)"
+        /></label>
+        <fieldset class="save-modes">
+          <legend>Enregistrement</legend>
+          <label class="choice" [class.disabled]="!canUpdate()"
+            ><input
+              type="radio"
+              name="save-mode"
+              [checked]="saveMode() === 'update'"
+              [disabled]="!canUpdate()"
+              (change)="setSaveMode('update')"
+            /><span
+              ><strong>Mettre à jour « {{ current()?.name || 'ce modèle' }} »</strong
+              ><small>{{
+                !current()
+                  ? 'Ce brouillon n’existe pas encore sur le serveur.'
+                  : canUpdate()
+                    ? 'Remplace la version enregistrée.'
+                    : 'Modèle en lecture seule : vous ne pouvez pas le modifier.'
+              }}</small></span
+            ></label
+          ><label class="choice"
+            ><input
+              type="radio"
+              name="save-mode"
+              [checked]="saveMode() === 'new'"
+              (change)="setSaveMode('new')"
+            /><span
+              ><strong>Enregistrer comme nouveau modèle</strong
+              ><small
+                >Crée un modèle distinct ; les modèles existants restent inchangés.</small
+              ></span
+            ></label
+          >
+        </fieldset>
+        <section class="access" aria-labelledby="access-title">
+          <h3 id="access-title">Autorisations</h3>
+          @if (!canShare()) {
+            <p>
+              {{
+                session.admin()
+                  ? 'Seul le propriétaire de ce modèle peut modifier ses autorisations.'
+                  : 'Le partage des modèles est réservé aux administrateurs.'
+              }}
+            </p>
+          } @else if (accessLoading()) {
+            <p role="status">Chargement des autorisations…</p>
+          } @else {
+            <p>
+              Le modèle n’est visible que de vous et des groupes ou utilisateurs ajoutés ici. Un
+              utilisateur non administrateur n’a que la lecture et la génération, y compris via un
+              groupe en écriture.
+            </p>
+            @if (access().length) {
+              <ul class="access-list">
+                @for (entry of access(); track entry.type + ':' + entry.id) {
+                  <li>
+                    <span class="access-who"
+                      ><span class="chip">{{
+                        entry.type === 'group' ? 'Groupe' : 'Utilisateur'
+                      }}</span
+                      >{{ entry.name || entry.id }}</span
+                    >
+                    <select
+                      [attr.aria-label]="'Accès de ' + (entry.name || entry.id)"
+                      [value]="entry.level"
+                      (change)="setLevel(entry, $any($event.target).value)"
+                    >
+                      <option value="read" [selected]="entry.level === 'read'">
+                        {{ levelNames.read }}
+                      </option>
+                      <option
+                        value="write"
+                        [selected]="entry.level === 'write'"
+                        [disabled]="!canGrantWrite(entry)"
+                      >
+                        {{ levelNames.write }}
+                      </option>
+                    </select>
+                    <button
+                      type="button"
+                      class="text-button"
+                      [attr.aria-label]="'Retirer ' + (entry.name || entry.id)"
+                      title="Retirer"
+                      (click)="removeAccess(entry)"
+                    >
+                      ×
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="access-empty">Aucun partage : modèle privé.</p>
+            }
+            <div class="access-add">
+              <label
+                >Groupe ou utilisateur<select
+                  [value]="principal()"
+                  (change)="principal.set($any($event.target).value)"
+                >
+                  <option value="">Choisir…</option>
+                  @if (principals().groups.length) {
+                    <optgroup label="Mes groupes">
+                      @for (group of principals().groups; track group.id) {
+                        <option [value]="'group:' + group.id">
+                          {{ group.name }} ({{ group.members.length }})
+                        </option>
+                      }
+                    </optgroup>
+                  }
+                  @if (principals().users.length) {
+                    <optgroup label="Utilisateurs">
+                      @for (user of principals().users; track user.username) {
+                        <option [value]="'user:' + user.username">
+                          {{ userLabel(user) }}{{ user.role === 'admin' ? ' · admin' : '' }}
+                        </option>
+                      }
+                    </optgroup>
+                  }
+                </select></label
+              ><label
+                >Accès<select
+                  [value]="principalLevel()"
+                  (change)="principalLevel.set($any($event.target).value)"
+                >
+                  <option value="read">{{ levelNames.read }}</option>
+                  <option
+                    value="write"
+                    [disabled]="
+                      principal().startsWith('user:') &&
+                      !canGrantWrite({ type: 'user', id: principal().slice(5) })
+                    "
+                  >
+                    {{ levelNames.write }}
+                  </option>
+                </select></label
+              ><button
+                type="button"
+                class="button secondary"
+                [disabled]="!principal()"
+                (click)="addAccess()"
+              >
+                Ajouter
+              </button>
+            </div>
+          }
+        </section>
+        @if (saveError()) {
+          <p role="alert" class="save-error">{{ saveError() }}</p>
+        }
+        <div class="save-actions">
+          <button type="button" class="button secondary" (click)="closeSave()" [disabled]="busy()">
+            Annuler
+          </button>
+          <button type="submit" class="button primary" [disabled]="busy() || accessLoading()">
+            {{ busy() ? 'Enregistrement…' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
     </dialog>
   }
   <div class="editor-layout" [class.preview-mode]="preview()">

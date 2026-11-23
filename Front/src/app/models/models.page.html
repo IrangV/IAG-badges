@@ -1,0 +1,123 @@
+<main id="workspace" tabindex="-1">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">ACCRÉDITATIONS</div>
+      <h1>Mes modèles</h1>
+    </div>
+  </div>
+  <section class="card" aria-labelledby="models-title">
+    <h2 id="models-title">Modèles enregistrés sur le serveur</h2>
+    <p class="muted">
+      Vos modèles et ceux qui vous sont partagés. Le crayon ouvre le modèle dans l’éditeur, à la
+      place du brouillon courant.
+    </p>
+    @if (!session.token()) {
+      <p class="muted">Connectez-vous pour accéder aux modèles enregistrés sur le serveur.</p>
+      <button class="button primary" (click)="session.loginOpen.set(true)">Se connecter</button>
+    } @else if (!session.allows('templates', 'read')) {
+      <p class="muted">Votre rôle ne donne pas accès aux modèles.</p>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Format</th>
+              <th scope="col">Propriétaire</th>
+              <th scope="col">Accès</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (model of models(); track model.id) {
+              <tr>
+                <th scope="row">
+                  @if (renaming() === model.id) {
+                    <form class="rename" (submit)="$event.preventDefault(); rename(model)">
+                      <input
+                        autocomplete="off"
+                        maxlength="150"
+                        required
+                        [attr.aria-label]="'Nouveau nom de ' + model.name"
+                        [value]="name()"
+                        (input)="name.set($any($event.target).value)"
+                        (keydown.escape)="cancelRename()"
+                      />
+                      <button
+                        type="submit"
+                        class="button primary small"
+                        [disabled]="busy() === model.id"
+                      >
+                        Valider
+                      </button>
+                      <button type="button" class="button secondary small" (click)="cancelRename()">
+                        Annuler
+                      </button>
+                    </form>
+                  } @else {
+                    {{ model.name || 'Modèle sans nom' }}
+                  }
+                </th>
+                <td>
+                  {{ model.format === 'custom' ? 'Personnalisé' : model.format }} ·
+                  {{ model.width }} × {{ model.height }} mm{{
+                    model.duplex ? ' · recto verso' : ''
+                  }}
+                </td>
+                <td>{{ owner(model) }}</td>
+                <td>
+                  <span class="chip" [class.locked]="!canWrite(model)">{{
+                    canWrite(model) ? 'Écriture' : 'Lecture seule'
+                  }}</span>
+                </td>
+                <td class="actions">
+                  <button
+                    class="button icon-button edit"
+                    [title]="canWrite(model) ? 'Éditer' : 'Ouvrir dans l’éditeur (lecture seule)'"
+                    [attr.aria-label]="'Éditer ' + model.name"
+                    (click)="edit(model)"
+                  >
+                    <app-icon name="edit" />
+                  </button>
+                  <button
+                    class="button secondary small"
+                    [disabled]="!canWrite(model) || !!busy() || renaming() === model.id"
+                    [title]="canWrite(model) ? 'Renommer' : 'Modèle en lecture seule'"
+                    [attr.aria-label]="'Renommer ' + model.name"
+                    (click)="startRename(model)"
+                  >
+                    Renommer
+                  </button>
+                  <button
+                    class="button danger small"
+                    [disabled]="!canDelete(model) || !!busy()"
+                    [title]="
+                      canDelete(model)
+                        ? 'Supprimer'
+                        : 'Seul le propriétaire peut supprimer ce modèle'
+                    "
+                    [attr.aria-label]="
+                      (confirming() === model.id ? 'Confirmer la suppression de ' : 'Supprimer ') +
+                      model.name
+                    "
+                    (click)="remove(model)"
+                    (blur)="confirming.set('')"
+                  >
+                    {{ confirming() === model.id ? 'Confirmer ?' : 'Supprimer' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="muted">
+                  {{ loading() ? 'Chargement des modèles…' : 'Aucun modèle enregistré.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <p role="status" class="muted">{{ status() }}</p>
+  </section>
+</main>

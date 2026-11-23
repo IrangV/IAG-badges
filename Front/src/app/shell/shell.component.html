@@ -11,12 +11,19 @@
       ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ exact: true }"
       ><span aria-hidden="true">▤</span>Accréditations<span class="nav-count">01</span></a
+    ><a routerLink="/modeles" routerLinkActive="active" ariaCurrentWhenActive="page"
+      ><span aria-hidden="true">❐</span>Mes modèles</a
     ><a routerLink="/generation" routerLinkActive="active" ariaCurrentWhenActive="page"
       ><span aria-hidden="true">⎙</span>Génération d’accréditation</a
     >
     @if (session.allows('participants', 'read')) {
       <a routerLink="/utilisateurs" routerLinkActive="active" ariaCurrentWhenActive="page"
         ><span aria-hidden="true">☺</span>Utilisateurs</a
+      >
+    }
+    @if (session.admin()) {
+      <a routerLink="/groupes" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><span aria-hidden="true">⚇</span>Mes groupes</a
       >
     }
   </nav>
