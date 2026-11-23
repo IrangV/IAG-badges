@@ -6,19 +6,19 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'EventFlow — Atelier d’accréditations',
+        title: 'Atelier d’accréditations',
         data: { crumb: 'Accréditations' },
         loadComponent: () => import('./editor/editor.page').then((m) => m.EditorPage),
       },
       {
         path: 'generation',
-        title: 'EventFlow — Génération d’accréditation',
+        title: 'Génération d’accréditation',
         data: { crumb: 'Génération d’accréditation' },
         loadComponent: () => import('./generation/generation.page').then((m) => m.GenerationPage),
       },
       {
         path: 'utilisateurs',
-        title: 'EventFlow — Utilisateurs',
+        title: 'Utilisateurs',
         data: { crumb: 'Utilisateurs' },
         loadComponent: () => import('./users/users.page').then((m) => m.UsersPage),
       },

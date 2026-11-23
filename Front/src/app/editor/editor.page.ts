@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,12 +7,14 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { form, FormField, required, min, max, maxLength, readonly } from '@angular/forms/signals';
 import QRCode from 'qrcode';
 import { IconComponent } from './icon.component';
 import { Session } from '../session';
+import { readTemplate } from '../generation/generation';
 import {
   Badge,
   BadgeField,
@@ -114,6 +117,10 @@ export class EditorPage {
   busy = signal(false);
   modelId = signal(localStorage.getItem('eventflow-model-id') || 'default');
   models = signal<(Badge & { id: string })[]>([]);
+  modelsOpen = signal(false);
+  modelsLoading = signal(false);
+  modelsError = signal('');
+  modelsDialog = viewChild<ElementRef<HTMLDialogElement>>('modelsDialog');
   deleted: BadgeField | undefined;
   readonly library: { kind: Kind; label: string; symbol: string }[] = [
     { kind: 'photo', label: 'Photo', symbol: '▧' },
@@ -149,9 +156,14 @@ export class EditorPage {
       observer.observe(element);
       onCleanup(() => observer.disconnect());
     });
+    // Connexion depuis la fenêtre « Ouvrir » : la liste se charge dès que la session est prête.
     effect(() => {
-      if (this.session.username()) void this.loadModels();
-      else this.models.set([]);
+      if (!this.session.username()) this.models.set([]);
+      else if (untracked(this.modelsOpen)) void this.loadModels();
+    });
+    afterRenderEffect(() => {
+      const dialog = this.modelsDialog()?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
     });
     effect(() => {
       const message = this.session.message();
@@ -578,24 +590,61 @@ export class EditorPage {
     anchor.click();
     URL.revokeObjectURL(url);
   }
+  // Importe un modèle exporté (« Exporter ») sous un nouvel identifiant,
+  // pour ne pas écraser le modèle serveur actuellement ouvert.
+  async importModel(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    let badge: Badge | null = null;
+    try {
+      badge = readTemplate(JSON.parse(await file.text()));
+    } catch {}
+    if (!badge) {
+      this.status.set('Ce fichier n’est pas un modèle de badge valide.');
+      return;
+    }
+    const id = crypto.randomUUID().replaceAll('-', '');
+    this.modelId.set(id);
+    localStorage.setItem('eventflow-model-id', id);
+    this.badge.set(badge);
+    this.side.set('front');
+    this.selectedId.set(badge.fields[0]?.id || '');
+    this.status.set('Modèle importé. Le précédent brouillon a été remplacé.');
+  }
   print() {
     window.print();
   }
-  async loadModels() {
-    const response = await this.session.api('/api/templates');
-    if (!response.ok) return;
-    const models: (Badge & { id: string })[] = await response.json();
-    this.models.set(
-      models.filter(
-        (model) => model.fields && model.backgrounds && model.format && model.width && model.height,
-      ),
-    );
+  showModels() {
+    this.modelsOpen.set(true);
+    if (this.token()) void this.loadModels();
   }
-  openModel(event: Event) {
-    const model = this.models().find(
-      (item) => item.id === (event.target as HTMLSelectElement).value,
-    );
-    if (!model) return;
+  login() {
+    this.session.loginOpen.set(true);
+  }
+  async loadModels() {
+    if (this.modelsLoading()) return;
+    this.modelsLoading.set(true);
+    this.modelsError.set('');
+    try {
+      const response = await this.session.api('/api/templates');
+      if (!response.ok) throw Error();
+      const models: (Badge & { id: string })[] = await response.json();
+      this.models.set(
+        models.filter(
+          (model) =>
+            model.fields && model.backgrounds && model.format && model.width && model.height,
+        ),
+      );
+    } catch {
+      this.modelsError.set('Impossible de charger les modèles depuis le serveur.');
+    } finally {
+      this.modelsLoading.set(false);
+    }
+  }
+  openModel(model: Badge & { id: string }) {
+    this.modelsOpen.set(false);
     const { id, ...badge } = model;
     this.modelId.set(id);
     localStorage.setItem('eventflow-model-id', id);

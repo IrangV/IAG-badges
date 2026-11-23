@@ -18,25 +18,111 @@
       </div>
     </div>
     <div class="document-actions">
-      <button class="button text-button" (click)="duplicateModel()">Dupliquer</button>
-      <button class="button text-button" (click)="export()">Exporter le modèle</button
-      ><button class="button secondary" (click)="preview.set(!preview())">
-        {{ preview() ? 'Revenir à l’éditeur' : 'Aperçu du badge' }}</button
-      ><button class="button primary" (click)="save()" [disabled]="busy()">
-        {{ busy() ? 'Enregistrement…' : 'Enregistrer' }} <span aria-hidden="true">↗</span>
+      <button
+        class="button action-button"
+        title="Ouvrir un modèle enregistré"
+        aria-label="Ouvrir un modèle enregistré"
+        (click)="showModels()"
+      >
+        <app-icon name="open" />
+      </button>
+      <button
+        class="button action-button"
+        [title]="busy() ? 'Enregistrement…' : 'Enregistrer'"
+        [attr.aria-label]="busy() ? 'Enregistrement…' : 'Enregistrer'"
+        (click)="save()"
+        [disabled]="busy()"
+      >
+        <app-icon name="save" />
+      </button>
+      <button
+        class="button action-button"
+        title="Dupliquer"
+        aria-label="Dupliquer"
+        (click)="duplicateModel()"
+      >
+        <app-icon name="duplicate" />
+      </button>
+      <button
+        class="button action-button"
+        title="Exporter (JSON)"
+        aria-label="Exporter (JSON)"
+        (click)="export()"
+      >
+        <app-icon name="export" />
+      </button>
+      <button
+        class="button action-button"
+        title="Importer un fichier JSON"
+        aria-label="Importer un fichier JSON"
+        (click)="importFile.click()"
+      >
+        <app-icon name="import" /></button
+      ><input
+        #importFile
+        class="sr-only"
+        type="file"
+        accept=".json,application/json"
+        tabindex="-1"
+        aria-hidden="true"
+        (change)="importModel($event)"
+      />
+      <button
+        class="button action-button"
+        [class.active]="preview()"
+        [title]="preview() ? 'Revenir à l’éditeur' : 'Aperçu du badge'"
+        [attr.aria-label]="preview() ? 'Revenir à l’éditeur' : 'Aperçu du badge'"
+        [attr.aria-pressed]="preview()"
+        (click)="preview.set(!preview())"
+      >
+        <app-icon [name]="preview() ? 'edit' : 'preview'" />
       </button>
     </div>
   </div>
-  @if (token() && models().length) {
-    <div class="model-switch">
-      <label for="saved-model">Ouvrir un modèle enregistré</label
-      ><select id="saved-model" [value]="modelId()" (change)="openModel($event)">
-        <option value="" disabled>Choisir un modèle</option>
-        @for (model of models(); track model.id) {
-          <option [value]="model.id">{{ model.name }}</option>
-        }</select
-      ><small>Le brouillon courant sera remplacé. Exportez-le pour le conserver.</small>
-    </div>
+  @if (modelsOpen()) {
+    <dialog
+      #modelsDialog
+      class="modal-overlay"
+      aria-labelledby="models-title"
+      (cancel)="modelsOpen.set(false)"
+    >
+      <section class="models-modal">
+        <button class="modal-close" aria-label="Fermer" (click)="modelsOpen.set(false)">×</button>
+        <div class="eyebrow">MODÈLES ENREGISTRÉS</div>
+        <h2 id="models-title">Ouvrir un modèle</h2>
+        @if (!token()) {
+          <p>Connectez-vous pour accéder aux modèles enregistrés sur le serveur.</p>
+          <button class="button primary" (click)="login()">Se connecter</button>
+        } @else if (modelsLoading()) {
+          <p role="status">Chargement des modèles…</p>
+        } @else if (modelsError()) {
+          <p role="alert">{{ modelsError() }}</p>
+          <button class="button secondary" (click)="loadModels()">Réessayer</button>
+        } @else if (!models().length) {
+          <p>Aucun modèle n’est encore enregistré sur le serveur.</p>
+        } @else {
+          <p>Le brouillon courant sera remplacé. Exportez-le pour le conserver.</p>
+          <ul class="models-list">
+            @for (model of models(); track model.id) {
+              <li>
+                <button
+                  type="button"
+                  [class.current]="model.id === modelId()"
+                  [attr.aria-current]="model.id === modelId() ? 'true' : null"
+                  (click)="openModel(model)"
+                >
+                  <strong>{{ model.name || 'Modèle sans nom' }}</strong
+                  ><small
+                    >{{ model.format === 'custom' ? 'Personnalisé' : model.format }} ·
+                    {{ model.width }} × {{ model.height }} mm</small
+                  >
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </dialog>
   }
   <div class="editor-layout" [class.preview-mode]="preview()">
     <section class="panel tools" aria-labelledby="tools-title">

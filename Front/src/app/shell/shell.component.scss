@@ -17,28 +17,14 @@
   z-index: 5;
 }
 .brand {
-  font-size: 27px;
-  font-weight: 750;
-  letter-spacing: -1.2px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: block;
   margin: 0 9px 45px;
 }
-.brand-dot {
-  color: #70a947;
-  margin-left: -9px;
-}
-.brand-mark {
-  background: var(--green);
-  color: #e0f4ae;
-  width: 33px;
-  height: 35px;
-  display: grid;
-  place-items: center;
-  font-size: 34px;
-  line-height: 1;
-  border-radius: 11px 3px 11px 3px;
+.brand img {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  height: auto;
 }
 .workspace-label {
   font-size: 9px;
@@ -46,36 +32,6 @@
   letter-spacing: 1.4px;
   color: #667260;
   margin: 0 10px 14px;
-}
-.event-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: white;
-  border: 1px solid var(--line);
-  padding: 12px 10px;
-  border-radius: 8px;
-  margin-bottom: 28px;
-}
-.event-switch strong {
-  font-size: 11px;
-  display: block;
-}
-.event-switch small {
-  font-size: 10px;
-  color: var(--muted);
-  display: block;
-  margin-top: 4px;
-}
-.event-monogram {
-  background: #eaf0de;
-  font-size: 11px;
-  font-weight: 800;
-  width: 32px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 6px;
 }
 nav a {
   display: flex;
@@ -116,21 +72,6 @@ nav .active {
 }
 .sidebar-bottom {
   margin-top: auto;
-}
-.help-card {
-  background: #eef2e6;
-  border-radius: 8px;
-  padding: 15px;
-  margin-bottom: 18px;
-}
-.help-card strong {
-  font-size: 11px;
-}
-.help-card p {
-  font-size: 10px;
-  line-height: 1.7;
-  color: #64705c;
-  margin-bottom: 0;
 }
 .profile {
   display: flex;
@@ -235,28 +176,10 @@ nav .active {
     padding-inline: 12px;
   }
   .brand {
-    font-size: 22px;
-    gap: 7px;
-    margin-left: 3px;
-  }
-  .brand-mark {
-    width: 28px;
-    height: 30px;
-    font-size: 28px;
+    margin-inline: 3px;
   }
   .main-shell {
     margin-left: 165px;
-  }
-  .event-switch {
-    padding: 10px 7px;
-    gap: 6px;
-  }
-  .event-switch strong {
-    font-size: 10px;
-  }
-  .event-monogram {
-    width: 25px;
-    font-size: 9px;
   }
 }
 @media (max-width: 700px) {
@@ -277,12 +200,13 @@ nav .active {
   }
   .brand {
     margin: 0;
-    font-size: 24px;
+  }
+  .brand img {
+    width: auto;
+    height: 34px;
   }
   .sidebar > .workspace-label,
-  .event-switch,
-  .upcoming,
-  .help-card {
+  .upcoming {
     display: none;
   }
   .sidebar nav {
