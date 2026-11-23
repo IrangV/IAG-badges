@@ -839,27 +839,66 @@
       class="modal-overlay"
       aria-labelledby="preview-title"
       (cancel)="previewId.set(null)"
+      (keydown)="previewKey($event)"
     >
       <section class="modal preview-modal">
         <button class="modal-close" aria-label="Fermer l’aperçu" (click)="previewId.set(null)">
           ×
         </button>
-        <div class="eyebrow">ACCRÉDITATION FINALE</div>
+        <div class="eyebrow">
+          ACCRÉDITATION FINALE
+          @if (previewNeighbours().total > 1) {
+            · {{ previewNeighbours().position }} / {{ previewNeighbours().total }}
+          }
+        </div>
         <h2 id="preview-title">{{ displayName(person) }}</h2>
-        <div class="faces">
-          <figure>
-            <app-badge-view
-              [badge]="t"
-              [person]="person"
-              [width]="t.duplex ? 'min(300px, 38vw)' : 'min(340px, 70vw)'"
-            />
-            <figcaption>Recto</figcaption>
-          </figure>
-          @if (t.duplex) {
+        <div class="preview-stage">
+          @if (previewNeighbours().previous; as previous) {
+            <button
+              type="button"
+              class="preview-nav"
+              [title]="'Précédente : ' + displayName(previous)"
+              [attr.aria-label]="'Accréditation précédente : ' + displayName(previous)"
+              (click)="previewStep(-1)"
+            >
+              ‹
+            </button>
+          } @else {
+            <span class="preview-nav placeholder" aria-hidden="true"></span>
+          }
+          <div class="faces">
             <figure>
-              <app-badge-view [badge]="t" [person]="person" side="back" width="min(300px, 38vw)" />
-              <figcaption>Verso</figcaption>
+              <app-badge-view
+                [badge]="t"
+                [person]="person"
+                [width]="t.duplex ? 'min(300px, 38vw)' : 'min(340px, 70vw)'"
+              />
+              <figcaption>Recto</figcaption>
             </figure>
+            @if (t.duplex) {
+              <figure>
+                <app-badge-view
+                  [badge]="t"
+                  [person]="person"
+                  side="back"
+                  width="min(300px, 38vw)"
+                />
+                <figcaption>Verso</figcaption>
+              </figure>
+            }
+          </div>
+          @if (previewNeighbours().next; as next) {
+            <button
+              type="button"
+              class="preview-nav"
+              [title]="'Suivante : ' + displayName(next)"
+              [attr.aria-label]="'Accréditation suivante : ' + displayName(next)"
+              (click)="previewStep(1)"
+            >
+              ›
+            </button>
+          } @else {
+            <span class="preview-nav placeholder" aria-hidden="true"></span>
           }
         </div>
         <div class="modal-actions">
