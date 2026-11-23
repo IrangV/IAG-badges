@@ -55,7 +55,7 @@ export class Session {
       this.name.set(me.name);
       if (!Object.keys(me.grants).length)
         this.message.set(
-          'Compte connecté sans droit. Un administrateur doit vous attribuer un rôle EventFlow.',
+          'Compte connecté sans droit. Un administrateur doit vous attribuer un rôle.',
         );
     } catch {
       this.clear();

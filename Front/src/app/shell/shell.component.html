@@ -1,13 +1,9 @@
 <a class="skip" href="#workspace" (click)="skip($event)">Aller au contenu</a>
 <aside class="sidebar">
-  <a class="brand" routerLink="/"
-    ><span class="brand-mark">e</span>eventflow<span class="brand-dot">.</span></a
-  >
+  <a class="brand" routerLink="/" aria-label="Accueil"
+    ><img src="images/ffvolley-logo.png" alt="FFvolley"
+  /></a>
   <div class="workspace-label">ESPACE ORGANISATEUR</div>
-  <div class="event-switch">
-    <span class="event-monogram">VE</span>
-    <div><strong>Volley Experience</strong><small>Édition 2026</small></div>
-  </div>
   <nav aria-label="Navigation principale">
     <a
       routerLink="/"
@@ -34,10 +30,6 @@
     <small>Ces modules seront disponibles lors des prochaines étapes du projet.</small>
   </div>
   <div class="sidebar-bottom">
-    <div class="help-card">
-      <strong>Un badge, mille possibilités.</strong>
-      <p>Personnalisez chaque détail pour votre événement.</p>
-    </div>
     <button class="profile" (click)="session.loginOpen.set(true)">
       <span class="avatar">AD</span
       ><span
