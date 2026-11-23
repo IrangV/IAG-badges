@@ -602,6 +602,47 @@ tbody tr:last-child > * {
   width: auto;
   max-width: 100%;
 }
+// Flèches de part et d’autre de l’accréditation, centrées verticalement sur les faces.
+.preview-stage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.preview-stage .faces {
+  flex: 1;
+  min-width: 0;
+}
+.preview-nav {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #d9dfd6;
+  background: white;
+  color: var(--green);
+  font-size: 28px;
+  line-height: 1;
+  padding: 0 0 4px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px #14291e1f;
+}
+.preview-nav:hover:not(:disabled) {
+  border-color: var(--green);
+}
+.preview-nav.placeholder {
+  visibility: hidden;
+}
+@media (max-width: 560px) {
+  .preview-stage {
+    gap: 4px;
+  }
+  .preview-nav {
+    width: 32px;
+    height: 32px;
+    font-size: 22px;
+  }
+}
 .faces {
   display: flex;
   flex-wrap: wrap;

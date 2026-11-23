@@ -221,6 +221,29 @@ export class GenerationPage {
   );
   editing = computed(() => this.people().find((p) => p.id === this.editingId()));
   previewed = computed(() => this.people().find((p) => p.id === this.previewId()));
+  // Navigation de l’aperçu dans l’ordre de la liste affichée (filtres et tri), sinon de toute la liste.
+  previewNeighbours = computed(() => {
+    const id = this.previewId();
+    const filtered = this.filteredPeople();
+    const list = filtered.some((p) => p.id === id) ? filtered : this.people();
+    const index = list.findIndex((p) => p.id === id);
+    return {
+      previous: index > 0 ? list[index - 1] : undefined,
+      next: index >= 0 && index < list.length - 1 ? list[index + 1] : undefined,
+      position: index + 1,
+      total: list.length,
+    };
+  });
+  previewStep(step: -1 | 1) {
+    const { previous, next } = this.previewNeighbours();
+    const target = step < 0 ? previous : next;
+    if (target) this.previewId.set(target.id);
+  }
+  previewKey(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    this.previewStep(event.key === 'ArrowLeft' ? -1 : 1);
+  }
   selectedCount = computed(() => this.people().filter((p) => this.selected().has(p.id)).length);
   allSelected = computed(
     () =>
