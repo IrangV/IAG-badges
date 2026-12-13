@@ -1,51 +1,93 @@
-<a class="skip" href="#workspace" (click)="skip($event)">Aller au contenu</a>
+<a class="skip" href="#workspace" (click)="skip($event)">Skip to content</a>
 <aside class="sidebar">
-  <a class="brand" routerLink="/" aria-label="Accueil"
-    ><img src="images/ffvolley-logo.png" alt="FFvolley"
-  /></a>
-  <div class="workspace-label">ESPACE ORGANISATEUR</div>
-  <nav aria-label="Navigation principale">
+  <a class="brand" routerLink="/" aria-label="Home"
+    ><img src="images/favicon.svg" alt="" width="34" height="34" /><span>IAG badges</span></a
+  >
+  <section class="project-picker" aria-label="Current project">
+    <label class="workspace-label" for="project-select">PROJECT</label
+    ><select id="project-select" (change)="chooseProject($event)">
+      <option value="" [selected]="!projects.id()" disabled>Choose a project…</option>
+      @if (projects.localProjects().length) {
+        <optgroup label="On this device">
+          @for (item of projects.localProjects(); track item.id) {
+            <option [value]="'local:' + item.id" [selected]="item.id === projects.id()">
+              {{ item.name }}
+            </option>
+          }
+        </optgroup>
+      }
+      @if (projects.serverProjects().length) {
+        <optgroup label="On the server">
+          @for (item of projects.serverProjects(); track item.id) {
+            <option [value]="'server:' + item.id">{{ item.name }}</option>
+          }
+        </optgroup>
+      }
+      <option value="new">+ New project…</option>
+    </select>
+    @if (projects.project(); as p) {
+      <small class="project-meta"
+        >{{ p.startDate ? formatPeriod(p.startDate, p.endDate) : 'No dates' }} ·
+        {{ p.templates.length }} template{{ p.templates.length > 1 ? 's' : '' }} ·
+        {{ p.people.length }} {{ p.people.length > 1 ? 'people' : 'person' }}</small
+      >
+      <div class="project-buttons">
+        <button type="button" class="link-button" (click)="showProject('edit')">Edit</button>
+        @if (session.allows('projects', 'write')) {
+          <button
+            type="button"
+            class="link-button"
+            [disabled]="projects.busy()"
+            (click)="projects.saveServer()"
+          >
+            {{ projects.busy() ? 'Saving…' : 'Save to server' }}
+          </button>
+        }
+        <button type="button" class="link-button" (click)="projects.close()">Close</button>
+      </div>
+    }
+    @if (projects.status()) {
+      <small class="project-status" role="status">{{ projects.status() }}</small>
+    }
+  </section>
+  <div class="workspace-label">ORGANISER SPACE</div>
+  <nav aria-label="Main navigation">
     <a
       routerLink="/"
       routerLinkActive="active"
       ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ exact: true }"
-      ><span aria-hidden="true">▤</span>Accréditations<span class="nav-count">01</span></a
-    ><a routerLink="/modeles" routerLinkActive="active" ariaCurrentWhenActive="page"
-      ><span aria-hidden="true">❐</span>Mes modèles</a
+      ><span aria-hidden="true">▤</span>Badges<span class="nav-count">01</span></a
+    ><a routerLink="/templates" routerLinkActive="active" ariaCurrentWhenActive="page"
+      ><span aria-hidden="true">❐</span>My templates</a
     ><a routerLink="/generation" routerLinkActive="active" ariaCurrentWhenActive="page"
-      ><span aria-hidden="true">⎙</span>Génération d’accréditation</a
+      ><span aria-hidden="true">⎙</span>Badge generation</a
     >
+    <a routerLink="/scan"><span aria-hidden="true">⌗</span>Badge scanner</a>
+    @if (session.allows('scans', 'read')) {
+      <a routerLink="/scan-zones" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><span aria-hidden="true">⌖</span>Scan zones</a
+      >
+    }
     @if (session.allows('participants', 'read')) {
-      <a routerLink="/utilisateurs" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><span aria-hidden="true">☺</span>Utilisateurs</a
+      <a routerLink="/users" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><span aria-hidden="true">☺</span>Users</a
       >
     }
     @if (session.admin()) {
-      <a routerLink="/groupes" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><span aria-hidden="true">⚇</span>Mes groupes</a
+      <a routerLink="/groups" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><span aria-hidden="true">⚇</span>My groups</a
       >
     }
   </nav>
-  <div class="upcoming">
-    <span class="workspace-label">PROCHAINS MODULES</span>
-    <p>Participants</p>
-    <p>Planning & missions</p>
-    <p>Tenues & équipements</p>
-    <p>Restauration</p>
-    <p>Émargement QR</p>
-    <small>Ces modules seront disponibles lors des prochaines étapes du projet.</small>
-  </div>
   <div class="sidebar-bottom">
     <button class="profile" (click)="session.loginOpen.set(true)">
       <span class="avatar">AD</span
       ><span
         ><strong>{{
-          session.token() ? session.name() || 'Session connectée' : 'Espace de création'
+          session.token() ? session.name() || 'Signed-in session' : 'Design workspace'
         }}</strong
-        ><small>{{
-          session.token() ? 'Autorisations du serveur' : 'Mode local · Se connecter'
-        }}</small></span
+        ><small>{{ session.token() ? 'Server permissions' : 'Local mode · Sign in' }}</small></span
       >
     </button>
   </div>
@@ -53,7 +95,7 @@
 <div class="main-shell">
   <header class="topbar">
     <div>
-      Organisation <span>/</span> <strong>{{ crumb() }}</strong>
+      Organization <span>/</span> <strong>{{ crumb() }}</strong>
     </div>
   </header>
   <router-outlet (activate)="activated()" />
@@ -66,38 +108,94 @@
     (cancel)="session.loginOpen.set(false)"
   >
     <section aria-labelledby="login-title" class="login-modal">
-      <button
-        class="modal-close"
-        aria-label="Fermer la connexion"
-        (click)="session.loginOpen.set(false)"
-      >
+      <button class="modal-close" aria-label="Close sign-in" (click)="session.loginOpen.set(false)">
         ×
       </button>
-      <div class="eyebrow">ESPACE ADMINISTRATEUR</div>
-      <h2 id="login-title">Connecter votre espace</h2>
+      <div class="eyebrow">ADMINISTRATOR SPACE</div>
+      <h2 id="login-title">Connect your workspace</h2>
       @if (session.token()) {
-        <button class="button secondary" (click)="session.logout()">Se déconnecter</button>
+        <button class="button secondary" (click)="session.logout()">Sign out</button>
       }
-      <p>Synchronisez vos modèles et vos projets avec le serveur de votre événement.</p>
+      <p>Sync your templates and projects with your event server.</p>
       <button class="button primary" (click)="session.sso()" [disabled]="session.busy()">
-        {{ session.busy() ? 'Connexion…' : 'Se connecter avec le compte FFvolley' }}
+        {{ session.busy() ? 'Signing in…' : 'Sign in with single sign-on (SSO)' }}
       </button>
       <details class="local-login">
-        <summary>Compte local</summary>
+        <summary>Local account</summary>
         <form (submit)="$event.preventDefault(); login()">
-          <label
-            >Identifiant<input autocomplete="username" [formField]="loginForm.username" /></label
+          <label>Username<input autocomplete="username" [formField]="loginForm.username" /></label
           ><label
-            >Mot de passe<input
+            >Password<input
               type="password"
               autocomplete="current-password"
               [formField]="loginForm.password" /></label
           ><button class="button secondary" type="submit" [disabled]="session.busy()">
-            Se connecter
+            Sign in
           </button>
         </form>
       </details>
       <p role="status">{{ session.message() }}</p>
     </section>
+  </dialog>
+}
+
+@if (projectMode(); as mode) {
+  <dialog
+    #projectDialog
+    class="modal-overlay"
+    aria-labelledby="project-dialog-title"
+    (cancel)="projectMode.set(null)"
+  >
+    <form class="project-modal" (submit)="$event.preventDefault(); confirmProject()">
+      <button type="button" class="modal-close" aria-label="Close" (click)="projectMode.set(null)">
+        ×
+      </button>
+      <div class="eyebrow">PROJECT</div>
+      <h2 id="project-dialog-title">{{ mode === 'new' ? 'New project' : 'Edit the project' }}</h2>
+      <p>
+        A project holds its badge templates, its people file and its badges. It is used by every
+        menu and saved on this device.
+      </p>
+      <label
+        >Project name<input
+          maxlength="150"
+          autocomplete="off"
+          placeholder="E.g. Volunteers final 2026"
+          [value]="details().name"
+          (input)="setDetail('name', $event)" /></label
+      ><label
+        >Event<input
+          maxlength="150"
+          autocomplete="off"
+          [value]="details().event"
+          (input)="setDetail('event', $event)"
+      /></label>
+      <div class="dates">
+        <label
+          >Start date<input
+            type="date"
+            [max]="details().endDate || null"
+            [value]="details().startDate"
+            (input)="setDetail('startDate', $event)" /></label
+        ><label
+          >End date<input
+            type="date"
+            [min]="details().startDate || null"
+            [value]="details().endDate"
+            (input)="setDetail('endDate', $event)"
+        /></label>
+      </div>
+      @if (detailsError()) {
+        <p class="error" role="alert">{{ detailsError() }}</p>
+      }
+      <div class="modal-actions">
+        <button type="button" class="button secondary" (click)="projectMode.set(null)">
+          Cancel
+        </button>
+        <button type="submit" class="button primary">
+          {{ mode === 'new' ? 'Create the project' : 'Save' }}
+        </button>
+      </div>
+    </form>
   </dialog>
 }

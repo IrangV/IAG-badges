@@ -1,10 +1,10 @@
-# Image de l'API EventFlow : ghcr.io/ffvolley/ffvolley-evenementiel-api
+# EventFlow API image: ghcr.io/my-organisation/eventflow-api
 #
-# - pull request / push sur main : tests (SQLite), migrations contre un vrai MySQL 8.4, build ;
-# - push sur main : image publiée en `main` et `sha-<court>` (essais, jamais référencée par le chart) ;
-# - étiquette Git `vX.Y.Z` : image publiée en `X.Y.Z`, la seule forme que le chart de production
-#   (infra-hebergement-apps-argocd, charts/evenementiel/values.yaml) doit référencer.
-name: API (image Docker)
+# - pull request / push to main: tests (SQLite), migrations against a real MySQL 8.4, build;
+# - push to main: image published as `main` and `sha-<short>` (trials, never referenced by the chart);
+# - Git tag `vX.Y.Z`: image published as `X.Y.Z`, the only form the production chart
+#   (infra-hosting-apps-argocd, charts/eventflow/values.yaml) may reference.
+name: API (Docker image)
 
 on:
   push:
@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/ffvolley/ffvolley-evenementiel-api
+  IMAGE: ghcr.io/my-organisation/eventflow-api
 
 jobs:
   tests:
@@ -45,7 +45,7 @@ jobs:
   migrations:
     name: Migrations (MySQL 8.4)
     runs-on: ubuntu-latest
-    # Même image que le StatefulSet du chart.
+    # Same image as the chart's StatefulSet.
     services:
       mysql:
         image: mysql:8.4.13
@@ -59,7 +59,7 @@ jobs:
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-only-root-password"
           --health-interval=5s --health-timeout=5s --health-retries=30
     env:
-      # Valeurs propres à ce job jetable : aucune n'est un secret de production.
+      # Values specific to this throwaway job: none of them is a production secret.
       DATABASE_URL: mysql+pymysql://eventflow:ci-only-password@127.0.0.1:3306/eventflow
       JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123
       ADMIN_USERNAME: Vince
@@ -74,17 +74,17 @@ jobs:
           cache: pip
           cache-dependency-path: Back/requirements.txt
       - run: pip install -r requirements.txt
-      # Ce que fait le Job de bootstrap du chart (`python main.py`), deux fois : base vide, puis rejeu.
-      - name: Bootstrap sur base vide, puis rejeu
+      # What the chart's bootstrap Job does (`python main.py`), twice: empty database, then replay.
+      - name: Bootstrap on an empty database, then replay
         run: |
           export ADMIN_PASSWORD_HASH="$(python -c "from pwdlib import PasswordHash; print(PasswordHash.recommended().hash('ci-only'))")"
           python main.py
           python main.py
-      # Échoue si un modèle de main.py a changé sans migration correspondante.
-      - name: Schéma MySQL conforme aux modèles
+      # Fails if a model in main.py changed without a matching migration.
+      - name: MySQL schema matches the models
         run: alembic check
-      # Chaque migration doit savoir revenir en arrière, puis se réappliquer.
-      - name: Aller-retour des migrations
+      # Every migration must be able to go back, then be applied again.
+      - name: Migrations round trip
         run: |
           alembic downgrade base
           alembic upgrade head
@@ -100,14 +100,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Connexion à GHCR
+      - name: Sign in to GHCR
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Étiquettes
+      - name: Tags
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -122,7 +122,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: Back
-          # Le cluster de production est en x86-64.
+          # The production cluster is x86-64.
           platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}

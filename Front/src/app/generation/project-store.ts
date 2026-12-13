@@ -1,6 +1,6 @@
 import { Project } from './generation';
-// Projets conservés sur l’appareil. IndexedDB plutôt que localStorage : photos et images de fond
-// dépassent vite les 5 Mo de ce dernier.
+// Projects kept on the device. IndexedDB rather than localStorage: photos and background images
+// quickly exceed the latter's 5 MB.
 export interface StoredProject extends Project {
   updatedAt: number;
 }

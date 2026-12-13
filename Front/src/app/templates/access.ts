@@ -1,12 +1,12 @@
 import { Badge } from '../badge/badge';
-// Autorisations des modèles : miroir de TemplateAccess, Group et template_meta() dans Back/main.py.
+// Template permissions: mirror of TemplateAccess, Group and template_meta() in Back/main.py.
 export type AccessLevel = 'read' | 'write';
 export interface TemplateMeta {
-  // null : modèle antérieur aux autorisations, visible de tous les rôles qui lisent les modèles.
+  // null: template created before permissions, visible to every role that reads templates.
   owner: string | null;
   ownerName: string;
   access: AccessLevel;
-  // Le propriétaire administrateur (ou tout administrateur pour un modèle historique).
+  // The administrator owner (or any administrator for a legacy template).
   manage: boolean;
 }
 export type ServerTemplate = Badge & { id: string; meta?: TemplateMeta };
@@ -31,13 +31,13 @@ export interface UserAccount {
   email: string;
   role: string;
 }
-// Rôle « administrateur » côté API (ADMIN_ROLE) : seul à pouvoir recevoir l’écriture.
+// API-side "administrator" role (ADMIN_ROLE): the only one that can be granted write access.
 export const ADMIN_ROLE = 'admin';
 export const levelNames: Record<AccessLevel, string> = {
-  read: 'Lecture et génération',
-  write: 'Lecture et écriture',
+  read: 'Read and generate',
+  write: 'Read and write',
 };
-// Message d’erreur de l’API (« detail » texte), sinon le message par défaut.
+// API error message (text "detail"), otherwise the fallback message.
 export async function apiError(response: Response, fallback: string): Promise<string> {
   try {
     const detail = (await response.json()).detail;

@@ -1,13 +1,13 @@
-# Direction UX/UI
+# UX/UI direction
 
-Atelier de travail pour des organisateurs : navigation latérale stable, bibliothèque de champs à gauche, badge au centre et propriétés à droite. Sur écran étroit, le badge passe en premier puis les outils et les propriétés se suivent dans la page.
+A workshop for organizers: a stable side navigation, the field library on the left, the badge in the centre and properties on the right. On a narrow screen, the badge comes first, then the tools and the properties follow one another down the page.
 
-Palette forêt/ivoire et accents sauge, surfaces opaques, hiérarchie sobre, typographie système et icônes SVG cohérentes. L’action principale est l’enregistrement ; l’aperçu, la duplication et l’export sont secondaires. Les modules futurs sont informatifs et ne simulent pas des écrans fonctionnels.
+Blue gradient palette (navy `#1e3a8a` → blue `#2563eb` → sky `#0ea5e9`, very pale blue backgrounds), with gradients reserved for primary actions, the sidebar and the page background; red and amber stay reserved for errors and warnings. Opaque surfaces, restrained hierarchy, system typography and consistent SVG icons. The primary action is saving; preview, duplication and export are secondary. Future modules are informational and do not simulate working screens.
 
-Les recherches du catalogue ui-ux-pro-max ont retourné des compositions de pages marketing plutôt qu’un atelier d’édition. Aucun résultat n’a été retenu comme système vérifié ; la composition applique les recommandations générales d’accessibilité et d’interaction des skills fournis. Le skill Ionic guide l’adaptation tactile ; le frontend reste en Angular natif, sans dépendance Ionic nécessaire pour cet outil desktop.
+Searches of the ui-ux-pro-max catalogue returned marketing page layouts rather than an editing workshop. No result was retained as a verified system; the layout applies the general accessibility and interaction recommendations of the provided skills. The Ionic skill guides touch adaptation; the frontend stays in native Angular, with no Ionic dependency needed for this desktop tool.
 
-Alternatives au glisser-déposer : position et taille numériques, déplacement aux flèches avec pas accéléré via Maj. Focus visible, nom accessible des champs, annonces de statut, formulaire de connexion dans un dialogue natif avec gestion modale du focus, mouvement réduit et suppression annulable.
+Alternatives to drag-and-drop: numeric position and size, moving with the arrow keys with an accelerated step via Shift. Visible focus, accessible field names, status announcements, a sign-in form in a native dialog with modal focus management, reduced motion and undoable deletion.
 
-Références consultées : [Angular](https://angular.dev/overview), [Web Interface Guidelines](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md), skills locaux Angular, Ionic Design et UI UX Pro Max.
+References consulted: [Angular](https://angular.dev/overview), [Web Interface Guidelines](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md), local Angular, Ionic Design and UI UX Pro Max skills.
 
-Validation réalisée : compilation Angular stricte et tests API. Le navigateur intégré n’a pas pu accéder au serveur local Windows ; la revue visuelle, les essais tactiles et l’audit AXE restent à réaliser dans un navigateur local.
+Validation performed: strict Angular build and API tests. The built-in browser could not reach the local Windows server; the visual review, touch testing and AXE audit remain to be done in a local browser.

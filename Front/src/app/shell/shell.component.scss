@@ -8,7 +8,7 @@
   width: 222px;
   position: fixed;
   inset: 0 auto 0 0;
-  background: #fafbf8;
+  background: linear-gradient(180deg, #f7fbff 0%, #e8f2fb 60%, #d9ebf9 100%);
   border-right: 1px solid var(--line);
   padding: 31px 20px 18px;
   display: flex;
@@ -17,20 +17,31 @@
   z-index: 5;
 }
 .brand {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 9px 45px;
 }
 .brand img {
   display: block;
-  width: 100%;
-  max-width: 150px;
-  height: auto;
+  width: 34px;
+  height: 34px;
+}
+.brand span {
+  white-space: nowrap;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  background: linear-gradient(90deg, #1e3a8a, #0ea5e9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .workspace-label {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 1.4px;
-  color: #667260;
+  color: #56677c;
   margin: 0 10px 14px;
 }
 nav a {
@@ -43,32 +54,95 @@ nav a {
   font-weight: 600;
 }
 nav .active {
-  background: #e7eedf;
-  color: #31512c;
+  background: linear-gradient(90deg, #cfe3fb, #e6f3fc);
+  color: #23375a;
 }
 .nav-count {
   margin-left: auto;
   font-size: 10px;
-  color: #527445;
+  color: #395780;
 }
-.upcoming {
-  margin: 29px 12px;
+.project-picker {
+  margin: -20px 0 30px;
+  padding: 12px;
+  border: 1px solid #c9dcf2;
+  border-radius: 8px;
+  background: #ffffffb3;
 }
-.upcoming .workspace-label {
-  margin: 0;
-  font-size: 8px;
-}
-.upcoming p {
-  font-size: 12px;
-  color: #687260;
-  margin: 23px 0;
-}
-.upcoming small {
-  font-size: 10px;
-  line-height: 1.6;
-  color: #697362;
+.project-picker .workspace-label {
   display: block;
-  margin-top: 25px;
+  margin: 0 0 8px;
+}
+.project-picker select {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+}
+.project-meta,
+.project-status {
+  display: block;
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #56677c;
+}
+.project-status {
+  color: #1e4f8a;
+}
+.project-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand, #1d4ed8);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-button:disabled {
+  color: #8696aa;
+  cursor: default;
+}
+.project-modal {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 32px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px #0f192e44;
+}
+.project-modal h2 {
+  font-size: 23px;
+  margin-top: 12px;
+}
+.project-modal p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.project-modal label {
+  margin: 14px 0;
+}
+.project-modal .dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.project-modal .error {
+  color: #b42318;
+}
+.project-modal .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
 }
 .sidebar-bottom {
   margin-top: auto;
@@ -85,7 +159,7 @@ nav .active {
   text-align: left;
 }
 .avatar {
-  background: #e6e9df;
+  background: #dce7ec;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -116,8 +190,8 @@ nav .active {
   align-items: center;
   padding: 0 16px;
   font-size: 11px;
-  background: var(--green);
-  color: #e6eddc;
+  background: var(--brand);
+  color: #d8e8f1;
 }
 .topbar {
   font-size: 12px;
@@ -127,7 +201,7 @@ nav .active {
 }
 .topbar span {
   margin: 0 8px;
-  color: #a9c08f;
+  color: #83abcc;
 }
 .login-modal {
   position: relative;
@@ -135,7 +209,7 @@ nav .active {
   padding: 32px;
   background: white;
   border-radius: 12px;
-  box-shadow: 0 20px 60px #14291e44;
+  box-shadow: 0 20px 60px #0f192e44;
 }
 .login-modal h2 {
   font-size: 23px;
@@ -177,6 +251,10 @@ nav .active {
   }
   .brand {
     margin-inline: 3px;
+    gap: 7px;
+  }
+  .brand span {
+    font-size: 15px;
   }
   .main-shell {
     margin-left: 165px;
@@ -206,7 +284,17 @@ nav .active {
     height: 34px;
   }
   .sidebar > .workspace-label,
-  .upcoming {
+  .project-meta,
+  .project-buttons {
+    display: none;
+  }
+  .project-picker {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .project-picker .workspace-label {
     display: none;
   }
   .sidebar nav {

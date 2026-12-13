@@ -1,5 +1,5 @@
-# Image de l'API EventFlow (FastAPI). Elle tourne sous l'UID 1000, racine en lecture seule :
-# seul /tmp est inscriptible (emptyDir monté par le chart).
+# EventFlow API image (FastAPI). It runs as UID 1000 with a read-only root filesystem:
+# only /tmp is writable (emptyDir mounted by the chart).
 FROM python:3.13.18-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -17,5 +17,5 @@ COPY migrations ./migrations
 
 USER 1000:1000
 EXPOSE 8080
-# Derrière Traefik : en-têtes X-Forwarded-* acceptés depuis le seul proxy du cluster.
+# Behind Traefik: X-Forwarded-* headers accepted from the cluster's only proxy.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log"]

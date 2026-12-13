@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Session } from '../session';
 import { IconComponent } from '../editor/icon.component';
 import { apiError, ServerTemplate } from '../templates/access';
-// Modèles du serveur visibles par l’utilisateur : renommer, supprimer, ouvrir dans l’éditeur.
+// Server templates visible to the user: rename, delete, open in the editor.
 @Component({
   selector: 'app-models-page',
   imports: [IconComponent],
@@ -16,10 +16,10 @@ export class ModelsPage {
   private router = inject(Router);
   models = signal<ServerTemplate[]>([]);
   loading = signal(false);
-  // Modèle en cours de renommage et nom saisi.
+  // Template being renamed and the name typed.
   renaming = signal('');
   name = signal('');
-  // Suppression en deux temps : le premier clic demande confirmation.
+  // Two-step deletion: the first click asks for confirmation.
   confirming = signal('');
   busy = signal('');
   status = signal('');
@@ -41,15 +41,15 @@ export class ModelsPage {
           .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
       );
     } catch {
-      this.status.set('Impossible de charger les modèles depuis le serveur.');
+      this.status.set('Unable to load templates from the server.');
     } finally {
       this.loading.set(false);
     }
   }
   owner(model: ServerTemplate) {
     const meta = model.meta;
-    if (!meta?.owner) return 'Modèle partagé (historique)';
-    return meta.owner === this.session.username() ? 'Moi' : meta.ownerName;
+    if (!meta?.owner) return 'Shared template (legacy)';
+    return meta.owner === this.session.username() ? 'Me' : meta.ownerName;
   }
   canWrite(model: ServerTemplate) {
     return model.meta?.access === 'write';
@@ -58,8 +58,8 @@ export class ModelsPage {
     return !!model.meta?.manage;
   }
   edit(model: ServerTemplate) {
-    // L’éditeur ouvre le modèle passé en paramètre, puis retire le paramètre de l’adresse.
-    void this.router.navigate(['/'], { queryParams: { modele: model.id } });
+    // The editor opens the template passed as a parameter, then removes it from the URL.
+    void this.router.navigate(['/'], { queryParams: { template: model.id } });
   }
   startRename(model: ServerTemplate) {
     this.renaming.set(model.id);
@@ -72,7 +72,7 @@ export class ModelsPage {
   async rename(model: ServerTemplate) {
     const name = this.name().trim();
     if (!name) {
-      this.status.set('Donnez un nom au modèle.');
+      this.status.set('Give the template a name.');
       return;
     }
     if (name === model.name) {
@@ -90,10 +90,10 @@ export class ModelsPage {
       const saved: ServerTemplate = await response.json();
       this.models.update((models) => models.map((m) => (m.id === saved.id ? saved : m)));
       this.renaming.set('');
-      this.status.set(`Modèle renommé en « ${saved.name} ».`);
+      this.status.set(`Template renamed to "${saved.name}".`);
     } catch (error) {
       this.status.set(
-        (!(error instanceof TypeError) && (error as Error).message) || 'Renommage impossible.',
+        (!(error instanceof TypeError) && (error as Error).message) || 'Unable to rename.',
       );
     } finally {
       this.busy.set('');
@@ -110,10 +110,10 @@ export class ModelsPage {
       const response = await this.session.api('/api/templates/' + model.id, { method: 'DELETE' });
       if (!response.ok) throw Error(await apiError(response, ''));
       this.models.update((models) => models.filter((m) => m.id !== model.id));
-      this.status.set(`Modèle « ${model.name} » supprimé.`);
+      this.status.set(`Template "${model.name}" deleted.`);
     } catch (error) {
       this.status.set(
-        (!(error instanceof TypeError) && (error as Error).message) || 'Suppression impossible.',
+        (!(error instanceof TypeError) && (error as Error).message) || 'Unable to delete.',
       );
     } finally {
       this.busy.set('');

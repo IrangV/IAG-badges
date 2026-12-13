@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import QRCode from 'qrcode';
-import { Badge, layoutPastille, layoutZones, PastilleLayout, Side, ZoneLayout } from './badge';
+import { Badge, layoutSticker, layoutZones, StickerLayout, Side, ZoneLayout } from './badge';
 import { Person, zoneAccess } from '../generation/generation';
-// Accréditation finale, en lecture seule : champs du modèle remplis avec les données d’une personne.
+// Final read-only badge: template fields filled with a person's data.
 @Component({
   selector: 'app-badge-view',
   templateUrl: './badge-view.component.html',
@@ -13,9 +13,9 @@ export class BadgeViewComponent {
   badge = input.required<Badge>();
   side = input<Side>('front');
   person = input<Person>();
-  // Longueur CSS de la largeur (« 320px », « 105mm ») ; la hauteur suit les proportions du badge.
+  // CSS length of the width ('320px', '105mm'); the height follows the badge proportions.
   width = input('320px');
-  // QR déjà calculé (impression en masse) ; sinon généré à partir de l’identifiant de la personne.
+  // Precomputed QR (bulk printing); otherwise generated from the person's id.
   qr = input<string>();
   private generated = signal('');
   qrSource = computed(() => this.qr() || this.generated());
@@ -58,11 +58,11 @@ export class BadgeViewComponent {
         );
     return layouts;
   });
-  pastilleLayouts = computed(() => {
+  stickerLayouts = computed(() => {
     const badge = this.badge();
-    const layouts: Record<string, PastilleLayout> = {};
+    const layouts: Record<string, StickerLayout> = {};
     for (const field of badge.fields)
-      if (field.kind === 'access') layouts[field.id] = layoutPastille(field, badge);
+      if (field.kind === 'access') layouts[field.id] = layoutSticker(field, badge);
     return layouts;
   });
   constructor() {

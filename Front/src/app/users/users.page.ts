@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { Session } from '../session';
 import { UserAccount } from '../templates/access';
-// Attribution des rôles : les comptes Authentik arrivent sans droit (rôle « invite »).
+// Role assignment: Authentik accounts arrive without rights ("invite" role).
 @Component({
   selector: 'app-users-page',
   templateUrl: './users.page.html',
@@ -20,7 +20,7 @@ export class UsersPage {
       else this.users.set([]);
     });
   }
-  // Compte local de secours ou compte Authentik « oidc:<sub> ».
+  // Fallback local account or Authentik account "oidc:<sub>".
   local(user: UserAccount) {
     return !user.username.startsWith('oidc:');
   }
@@ -34,7 +34,7 @@ export class UsersPage {
       this.users.set(await users.json());
       this.roles.set(((await roles.json()) as { name: string }[]).map((role) => role.name));
     } catch {
-      this.status.set('Impossible de charger les utilisateurs.');
+      this.status.set('Unable to load users.');
     }
   }
   async assign(user: UserAccount, role: string) {
@@ -51,10 +51,10 @@ export class UsersPage {
       if (!response.ok) throw Error((await response.json()).detail);
       const saved: UserAccount = await response.json();
       this.users.update((users) => users.map((u) => (u.username === saved.username ? saved : u)));
-      this.status.set(`Rôle « ${role} » attribué à ${saved.name || saved.username}.`);
+      this.status.set(`Role "${role}" assigned to ${saved.name || saved.username}.`);
     } catch (error) {
-      this.status.set((error as Error).message || 'Attribution du rôle impossible.');
-      // Le menu affiche encore le choix refusé : on recharge les valeurs enregistrées.
+      this.status.set((error as Error).message || 'Unable to assign the role.');
+      // The menu still shows the rejected choice: reload the saved values.
       this.users.set([]);
       void this.load();
     } finally {

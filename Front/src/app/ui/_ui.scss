@@ -1,9 +1,10 @@
-// Base commune aux écrans hors éditeur (shell, génération) : mêmes contrôles que l’éditeur.
+// Shared base for the non-editor screens (shell, generation): same controls as the editor.
 :host {
-  --ink: #233d34;
-  --muted: #68756e;
-  --green: #245844;
-  --line: #e4e8e3;
+  --ink: #1d2a43;
+  --muted: #5e6d7f;
+  --brand: #1a3462;
+  --brand-gradient: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #0ea5e9 100%);
+  --line: #e0e7eb;
   color: var(--ink);
   font-size: 14px;
 }
@@ -37,7 +38,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #507b26;
+  outline: 3px solid #17458a;
 }
 button {
   transition:
@@ -51,7 +52,7 @@ button:hover:not(:disabled) {
   font-size: 9px;
   letter-spacing: 1.8px;
   font-weight: 700;
-  color: #607b48;
+  color: #3b5c88;
   margin-bottom: 9px;
 }
 .button {
@@ -68,12 +69,12 @@ button:hover:not(:disabled) {
 }
 .secondary {
   background: white;
-  border: 1px solid #d9dfd6;
+  border: 1px solid #d2dde3;
 }
 .primary {
-  background: var(--green);
+  background: var(--brand-gradient);
   color: #fff;
-  border: 1px solid var(--green);
+  border: 1px solid #1e3a8a;
 }
 .text-button {
   background: transparent;
@@ -88,7 +89,7 @@ label {
 select,
 input:not([type='file'], [type='checkbox'], [type='range']),
 textarea {
-  border: 1px solid #c5cebf;
+  border: 1px solid #b9c9d4;
   border-radius: 5px;
   padding: 9px 10px;
   background: white;
@@ -120,7 +121,7 @@ textarea {
   width: 29px;
   height: 17px;
   border-radius: 12px;
-  background: #9da994;
+  background: #8aa0b3;
   position: relative;
   cursor: pointer;
   flex-shrink: 0;
@@ -136,7 +137,7 @@ textarea {
   top: 3px;
 }
 .toggle-row input:checked {
-  background: var(--green);
+  background: var(--brand);
 }
 .toggle-row input:checked:before {
   left: 15px;
@@ -159,11 +160,11 @@ input[aria-invalid='true'] {
 }
 .upload-zone {
   position: relative;
-  border: 1px dashed #aaba9f;
+  border: 1px dashed #96afc3;
   border-radius: 6px;
   padding: 15px 7px;
   text-align: center;
-  background: #fafcf7;
+  background: #f6fbfd;
   cursor: pointer;
 }
 .upload-zone input,
@@ -175,22 +176,22 @@ input[aria-invalid='true'] {
   cursor: pointer;
 }
 .upload-zone:focus-within {
-  outline: 3px solid #507b26;
+  outline: 3px solid #17458a;
   outline-offset: 3px;
 }
 .upload-zone strong {
   font-size: 10px;
   display: block;
-  color: #445d38;
+  color: #2e4467;
   margin: 6px 0;
 }
 .upload-zone small {
   font-size: 8px;
-  color: #65715b;
+  color: #51637b;
 }
 .upload-icon {
   font-size: 23px;
-  color: #60764f;
+  color: #435e82;
 }
 .sr-only,
 .skip:not(:focus) {
@@ -215,7 +216,7 @@ input[aria-invalid='true'] {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: #14291eb3;
+  background: #0f192eb3;
   display: grid;
   place-items: center;
   z-index: 20;
@@ -232,7 +233,7 @@ input[aria-invalid='true'] {
   background: transparent;
 }
 .modal-overlay::backdrop {
-  background: #14291eb3;
+  background: #0f192eb3;
 }
 .modal-overlay:not([open]) {
   display: none;

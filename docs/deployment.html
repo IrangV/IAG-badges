@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deploying EventFlow (eventflow) — training guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 20mm 16mm;
+    @bottom-center { content: "EventFlow — configure and deploy - page " counter(page) " / " counter(pages); font: 8.5pt "Segoe UI", Arial, sans-serif; color: #6b7a72; }
+  }
+  @page :first { @bottom-center { content: none; } }
+  :root {
+    --forest: #1f4d3a; --sage: #dfe9e2; --ink: #1d2521; --muted: #5d6b63;
+    --warn: #8a5a00; --warnbg: #fff6e0; --stop: #9b1c1c; --stopbg: #fdecec;
+    --okbg: #e8f4ec; --code: #f4f6f5; --line: #cfd8d2;
+  }
+  * { box-sizing: border-box; }
+  body { font: 10.3pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); margin: 0; background: #fff; }
+  h1, h2, h3, h4 { color: var(--forest); line-height: 1.25; }
+  h1 { font-size: 21pt; margin: 0 0 6mm; }
+  h2 { font-size: 15.5pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid var(--forest); break-after: avoid; }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  section.chap { break-before: page; }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Cascadia Mono", monospace; background: var(--code); padding: 0 1.2mm; border-radius: 2px; }
+  pre { font: 8.6pt/1.42 Consolas, "Cascadia Mono", monospace; background: var(--code); border: 1px solid var(--line); border-left: 3px solid var(--forest); padding: 2.6mm 3mm; margin: 0 0 3.5mm; white-space: pre-wrap; word-break: break-word; break-inside: avoid; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  pre .c { color: #5f7a6b; }
+  pre.ps { border-left-color: #2b5797; }
+  pre.sh::before, pre.ps::before, pre.yml::before { display: block; font: 600 7.5pt "Segoe UI", Arial; color: var(--muted); margin-bottom: 1mm; letter-spacing: .04em; }
+  pre.sh::before { content: "TERMINAL (bash / WSL)"; }
+  pre.ps::before { content: "POWERSHELL (Windows)"; }
+  pre.yml::before { content: "YAML FILE"; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.3pt; break-inside: auto; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2mm; vertical-align: top; text-align: left; }
+  th { background: var(--sage); color: var(--forest); }
+  tr { break-inside: avoid; }
+  .box { border-radius: 3px; padding: 2.6mm 3.4mm; margin: 0 0 3.5mm; break-inside: avoid; border: 1px solid; }
+  .box > :last-child { margin-bottom: 0; }
+  .box b.t { display: block; margin-bottom: 1mm; }
+  .info { background: #eef4fb; border-color: #bcd2ea; }
+  .warn { background: var(--warnbg); border-color: #f0d48a; }
+  .stop { background: var(--stopbg); border-color: #f0b4b4; }
+  .ok { background: var(--okbg); border-color: #b8dcc4; }
+  .analog { background: #f6f1fb; border-color: #d9c8ec; }
+  .step { display: inline-block; background: var(--forest); color: #fff; border-radius: 3px; padding: 0 2mm; font-size: 9pt; margin-right: 1.5mm; }
+  .who { display: inline-block; font-size: 8pt; font-weight: 600; padding: .2mm 1.6mm; border-radius: 8px; margin-left: 1.5mm; vertical-align: middle; }
+  .who.dev { background: #dcefe3; color: #1f4d3a; }
+  .who.adm { background: #fde3cf; color: #8a3b00; }
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .band { background: var(--forest); color: #fff; padding: 14mm 12mm; border-radius: 4px; }
+  .cover .band h1 { color: #fff; font-size: 26pt; margin: 0 0 4mm; }
+  .cover .band p { font-size: 12pt; margin: 0; opacity: .92; }
+  .cover .meta td { border: none; padding: 1mm 0; font-size: 10pt; }
+  .cover .meta td:first-child { color: var(--muted); width: 45mm; }
+  .toc ol { padding-left: 7mm; columns: 1; }
+  .toc li { margin-bottom: 1.4mm; }
+  .toc li span { color: var(--muted); font-size: 9pt; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figcaption { font-size: 8.8pt; color: var(--muted); text-align: center; margin-top: 1.5mm; }
+  .small { font-size: 9pt; color: var(--muted); }
+  .check li { list-style: none; margin-left: -5mm; }
+  .check li::before { content: "☐  "; color: var(--forest); font-weight: 700; }
+  kbd { font: 8.6pt Consolas, monospace; border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 3px; padding: 0 1mm; background: #fafafa; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<div class="cover">
+  <div class="band">
+    <h1>Configuring and deploying EventFlow<br>(the "eventflow" application)</h1>
+    <p>Step-by-step training guide: SOPS/age encrypted secrets, Docker images, Helm chart, GitOps with Argo CD on the production cluster.</p>
+  </div>
+  <div>
+    <h3>Who this document is for</h3>
+    <p>For someone who <b>knows nothing</b> about Kubernetes, GitOps or secret encryption, but still has to put the EventFlow application into production. Every concept is explained before it is used; every command is given exactly as it must be typed, along with what it should output.</p>
+    <h3>What we are going to do</h3>
+    <ol>
+      <li>Understand the four repositories and the role of each.</li>
+      <li>Prepare your workstation and your personal encryption key.</li>
+      <li>Store the application's passwords, <b>encrypted</b>, in Git.</li>
+      <li>Build and publish the Docker images.</li>
+      <li>Validate the chart, then deliver it to the <code>main</code> branch.</li>
+      <li>Have the administrator set up the application's "frame", then watch it deploy.</li>
+      <li>Verify, update, rotate a secret, troubleshoot.</li>
+    </ol>
+  </div>
+  <table class="meta">
+    <tr><td>Repositories reviewed</td><td><code>eventflow/</code>, <code>infra-hosting-apps-argocd/</code> (branch <code>feat/eventflow</code>), <code>gitops-prod-infra/</code> (<code>main</code>), <code>infra-hosting/</code></td></tr>
+    <tr><td>Application version</td><td>EventFlow 0.1.0 — chart <code>charts/eventflow</code> 0.1.0</td></tr>
+    <tr><td>Target address</td><td><code>https://eventflow.example.org</code></td></tr>
+    <tr><td>Observed state</td><td>November 22, 2026: chart and secrets ready, Alembic migrations in place, emergency account still closed, Argo CD Application <b>not yet declared</b></td></tr>
+  </table>
+</div>
+
+<!-- ============================== CONTENTS ============================== -->
+<section class="chap toc">
+  <h2>Contents</h2>
+  <ol>
+    <li>The essential concepts, explained simply</li>
+    <li>The map: four repositories, two roles, one cluster</li>
+    <li>What the EventFlow chart installs, exactly</li>
+    <li>Preparing your workstation</li>
+    <li>Your personal <code>age</code> key: creating it, getting it recognised</li>
+    <li>Understanding an encrypted secrets file</li>
+    <li>Configuring EventFlow's passwords <span>(the heart of the matter)</span></li>
+    <li>Building and publishing the Docker images</li>
+    <li>Validating the chart offline, then delivering it to <code>main</code></li>
+    <li>What the administrator does in <code>gitops-prod-infra</code></li>
+    <li>The first deployment, and how to check that it succeeded</li>
+    <li>Day to day: shipping a new version, rolling back</li>
+    <li>Rotating (changing) a secret without breaking everything</li>
+    <li>Troubleshooting: symptom → cause → remedy</li>
+    <li>Points of attention: verified, fixed, to be decided</li>
+    <li>Final checklist and command cheat sheet</li>
+  </ol>
+  <div class="box info"><b class="t">How to read this guide</b>
+    Steps carry a tag saying who performs them: <span class="who dev">DEVELOPER</span> (you) or <span class="who adm">ADMINISTRATOR</span> (the platform administrator, currently Benjamin). Coloured boxes indicate: <b style="color:#2b5797">information</b>, <b style="color:var(--warn)">caution</b>, <b style="color:var(--stop)">forbidden / irreversible</b>, <b style="color:#1f6b3a">successful check</b>, <b style="color:#6b3fa0">analogy</b>.
+  </div>
+  <div class="box warn"><b class="t">House rule, to keep in mind from start to finish</b>
+    Whatever is on the <code>main</code> branch of the GitOps repositories <b>is</b> production: Argo CD applies it to the cluster as is, with no other validation. So you work on a branch, open a <i>pull request</i>, have it reviewed, then merge.
+  </div>
+</section>
+
+<!-- ============================== 1. CONCEPTS ============================== -->
+<section class="chap">
+  <h2>1. The essential concepts, explained simply</h2>
+  <p>Before any command, we need a shared vocabulary. Here are the building blocks, from the most concrete to the most abstract.</p>
+
+  <h3>Image and container</h3>
+  <p>An <b>image</b> is a frozen package containing a program and everything it needs to run (Python and its libraries for the API, nginx and the compiled Angular files for the front end). A <b>container</b> is a running image. You build an image with a <code>Dockerfile</code> (the recipe) and the <code>docker build</code> command.</p>
+  <div class="box analog"><b class="t">Analogy</b>The image is a packaged frozen meal; the container is that meal reheated on the plate. You can reheat as many as you like, and they are all identical.</div>
+
+  <h3>Registry (GHCR)</h3>
+  <p>A <b>registry</b> is the warehouse where images are stored so that servers can download them. EventFlow uses <b>GHCR</b> (GitHub Container Registry): <code>ghcr.io/my-organisation/eventflow-api</code> and <code>…-web</code>. Each image carries a <b>tag</b>, here <code>0.1.0</code>, which identifies its version.</p>
+
+  <h3>Kubernetes and its objects</h3>
+  <p><b>Kubernetes</b> is the conductor that runs containers on a set of machines (the <b>cluster</b>: 12 nodes at OVH). You don't tell it "start this program" but "here is the state I want"; it works out how to reach and maintain it. The objects that matter here:</p>
+  <table>
+    <tr><th style="width:30%">Object</th><th>What it is, in one sentence</th></tr>
+    <tr><td><b>Pod</b></td><td>The smallest unit: one or more containers running together.</td></tr>
+    <tr><td><b>Deployment</b></td><td>"I want N identical, stateless pods of this program" (the front end, the API). It recreates them if they die and handles updates without downtime.</td></tr>
+    <tr><td><b>StatefulSet</b></td><td>The same, but for a program <b>with data</b> (MySQL): stable name and attached disk.</td></tr>
+    <tr><td><b>PersistentVolumeClaim (PVC)</b></td><td>A disk request ("10 GiB of <code>piraeus</code> storage"). MySQL's data lives there and survives pod restarts.</td></tr>
+    <tr><td><b>Job</b></td><td>A program that runs once to completion and then stops (here: create the tables and the emergency account).</td></tr>
+    <tr><td><b>Service</b></td><td>A stable internal network address in front of pods (<code>eventflow-mysql:3306</code>).</td></tr>
+    <tr><td><b>Ingress</b></td><td>The entry door from the Internet: "traffic for <code>eventflow.example.org/api</code> goes to the API, the rest to the front end".</td></tr>
+    <tr><td><b>Secret</b></td><td>An object holding sensitive values (passwords), injected into pods as environment variables.</td></tr>
+    <tr><td><b>Namespace</b></td><td>A sealed compartment of the cluster. EventFlow will have its own: <code>eventflow</code>.</td></tr>
+    <tr><td><b>NetworkPolicy</b></td><td>A firewall between pods: "only the API may talk to MySQL".</td></tr>
+  </table>
+
+  <h3>Helm and "charts"</h3>
+  <p>Describing all these objects by hand would be long and repetitive. <b>Helm</b> is a templating engine: a <b>chart</b> is a folder containing templates (<code>templates/</code>) and settings (<code>values.yaml</code>). The <code>helm template</code> command combines the two and produces the final Kubernetes objects. EventFlow's chart is <code>infra-hosting-apps-argocd/charts/eventflow/</code>.</p>
+
+  <h3>GitOps and Argo CD</h3>
+  <p>The <b>GitOps</b> principle: you never touch the cluster by hand. The desired state is written in Git, and a robot, <b>Argo CD</b>, constantly compares Git with the cluster and corrects any drift. Practical consequences:</p>
+  <ul>
+    <li>deploying = <b>committing to <code>main</code></b>; rolling back = <code>git revert</code>;</li>
+    <li>a change made by hand in the cluster is <b>erased</b> by Argo CD (<i>self-heal</i>);</li>
+    <li>the whole production history can be read in <code>git log</code>.</li>
+  </ul>
+  <p>Argo CD describes each deployed piece of software with an <b>Application</b> object ("take this path from that repository, deploy it into this namespace"), placed in an <b>AppProject</b> that limits what the application is allowed to create.</p>
+
+  <h3>SOPS, age and the secrets operator</h3>
+  <p>The problem: if everything is in Git, where do the passwords go? The answer: in Git too, but <b>encrypted</b>.</p>
+  <ul>
+    <li><b>age</b> is an encryption tool. Each person (and the cluster) has a <b>key pair</b>: a <b>public</b> key (<code>age1…</code>, shareable, used to encrypt) and a <b>private</b> key (<code>AGE-SECRET-KEY-1…</code>, never to be shown, used to decrypt).</li>
+    <li><b>SOPS</b> encrypts <b>the values</b> of a YAML file while leaving key names readable, for several recipients at once.</li>
+    <li><b>sops-secrets-operator</b> is a program installed in the cluster. It holds the cluster's private key, reads the encrypted <code>SopsSecret</code> objects and produces the real Kubernetes <code>Secret</code> objects.</li>
+  </ul>
+  <div class="box analog"><b class="t">Analogy</b>The secrets file is a safe with five different locks, one per recipient. Each person opens the safe with <i>their own</i> key, and adding someone means fitting one more lock — not copying someone else's key. Argo CD carries the locked safe without ever being able to open it: only the operator, inside the cluster, has the cluster's key.</div>
+
+  <h3>The other pieces you will come across</h3>
+  <table>
+    <tr><th style="width:30%">Piece</th><th>Role for EventFlow</th></tr>
+    <tr><td><b>Traefik</b></td><td>The cluster's HTTP(S) entry server, which applies the Ingresses. It embeds a web application firewall (Coraza) and CrowdSec: nothing to declare on the application side.</td></tr>
+    <tr><td><b>cert-manager</b></td><td>Automatically obtains the Let's Encrypt HTTPS certificate for <code>eventflow.example.org</code> (Secret <code>eventflow-tls</code>).</td></tr>
+    <tr><td><b>Authentik</b> (<code>login.example.org</code>)</td><td>The "SSO account" identity provider for end users (OpenID Connect). EventFlow uses it for sign-in.</td></tr>
+    <tr><td><b>Authelia</b> (<code>admin-auth.example.org</code>)</td><td>The identity provider <b>for technical teams</b>: it protects Argo CD and <code>kubectl</code> access.</td></tr>
+    <tr><td><b>Piraeus</b></td><td>The cluster's replicated storage (StorageClass <code>piraeus</code>), on which the MySQL disk lives.</td></tr>
+    <tr><td><b>Velero</b></td><td>The cluster backups.</td></tr>
+    <tr><td><b>OpenTofu</b></td><td>The tool that builds the infrastructure beneath the cluster (machines, network) and installs the cluster's private age key. Reserved for the administrator.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 2. MAP ============================== -->
+<section class="chap">
+  <h2>2. The map: four repositories, two roles, one cluster</h2>
+  <table>
+    <tr><th style="width:24%">Repository</th><th style="width:14%">Who writes to it</th><th>What it contains for EventFlow</th></tr>
+    <tr><td><code>eventflow/</code><br><span class="small">(application code)</span></td><td><span class="who dev">DEV</span></td><td>The code: <code>Front/</code> (Angular), <code>Back/main.py</code> (FastAPI), the two <code>Dockerfile</code>s, <code>nginx.conf</code>, <code>compose.yaml</code> for MySQL locally. A <b>local</b> Git repository (branch <code>main</code>), not yet published on GitHub.</td></tr>
+    <tr><td><code>infra-hosting-apps-argocd/</code><br><span class="small">GitHub <code>my-organisation/infra-hosting-apps-argocd</code></span></td><td><span class="who dev">DEV</span> (reviewed)</td><td>The <b>Helm chart</b> <code>charts/eventflow/</code> and its encrypted secrets file <code>templates/05-secret.sops.yaml</code>; the encryption rules <code>.sops.yaml</code>. The chart is on the <code>feat/eventflow</code> branch, not yet on <code>main</code>.</td></tr>
+    <tr><td><code>gitops-prod-infra/</code><br><span class="small">GitHub <code>my-organisation/gitops-prod-infra</code></span></td><td><span class="who adm">ADMIN</span></td><td>The <b>frame</b> of each developer application (chart <code>charts/tenants</code>): namespace, AppProject, Argo CD Application, quotas, <code>kubectl</code> permissions. Also backups (Velero), global networking, SSO, the SOPS operator. EventFlow is <b>not there yet</b>.</td></tr>
+    <tr><td><code>infra-hosting/</code><br><span class="small">GitHub <code>my-organisation/infra-hosting</code></span></td><td><span class="who adm">ADMIN</span></td><td>The platform documentation and the OpenTofu code (machines, Talos, cluster age key). <b>Nothing to change</b> for EventFlow, except one line in the services table (<code>docs/04-services/README.md</code>).</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f4d3a"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a3b00"/></marker></defs>
+    <!-- actors -->
+    <rect x="10" y="20" width="150" height="56" rx="6" fill="#dcefe3" stroke="#1f4d3a"/><text x="85" y="44" text-anchor="middle" font-weight="700" fill="#1f4d3a">Developer</text><text x="85" y="62" text-anchor="middle" fill="#1f4d3a">(you)</text>
+    <rect x="10" y="300" width="150" height="56" rx="6" fill="#fde3cf" stroke="#8a3b00"/><text x="85" y="324" text-anchor="middle" font-weight="700" fill="#8a3b00">Administrator</text><text x="85" y="342" text-anchor="middle" fill="#8a3b00">(platform)</text>
+    <!-- repos -->
+    <rect x="230" y="5" width="210" height="58" rx="6" fill="#fff" stroke="#1f4d3a"/><text x="335" y="28" text-anchor="middle" font-weight="700">eventflow/</text><text x="335" y="46" text-anchor="middle" fill="#5d6b63">code + Dockerfiles</text>
+    <rect x="230" y="95" width="210" height="58" rx="6" fill="#fff" stroke="#1f4d3a"/><text x="335" y="118" text-anchor="middle" font-weight="700">GHCR (registry)</text><text x="335" y="136" text-anchor="middle" fill="#5d6b63">api / web images 0.1.0</text>
+    <rect x="230" y="185" width="210" height="70" rx="6" fill="#fff" stroke="#1f4d3a"/><text x="335" y="207" text-anchor="middle" font-weight="700">infra-hosting-apps-argocd</text><text x="335" y="225" text-anchor="middle" fill="#5d6b63">charts/eventflow</text><text x="335" y="242" text-anchor="middle" fill="#5d6b63">+ encrypted secrets (SOPS)</text>
+    <rect x="230" y="300" width="210" height="58" rx="6" fill="#fff" stroke="#8a3b00"/><text x="335" y="323" text-anchor="middle" font-weight="700">gitops-prod-infra</text><text x="335" y="341" text-anchor="middle" fill="#5d6b63">charts/tenants (the frame)</text>
+    <rect x="230" y="378" width="210" height="44" rx="6" fill="#fff" stroke="#8a3b00"/><text x="335" y="398" text-anchor="middle" font-weight="700">infra-hosting</text><text x="335" y="414" text-anchor="middle" fill="#5d6b63">OpenTofu: cluster age key</text>
+    <!-- cluster -->
+    <rect x="510" y="5" width="240" height="417" rx="8" fill="#f4f8f5" stroke="#1f4d3a" stroke-dasharray="5 4"/><text x="630" y="26" text-anchor="middle" font-weight="700" fill="#1f4d3a">Production cluster (OVH)</text>
+    <rect x="530" y="40" width="200" height="50" rx="6" fill="#fff" stroke="#1f4d3a"/><text x="630" y="62" text-anchor="middle" font-weight="700">Argo CD</text><text x="630" y="79" text-anchor="middle" fill="#5d6b63">reads Git, applies, decrypts nothing</text>
+    <rect x="530" y="120" width="200" height="56" rx="6" fill="#fff" stroke="#1f4d3a"/><text x="630" y="141" text-anchor="middle" font-weight="700">sops-secrets-operator</text><text x="630" y="158" text-anchor="middle" fill="#5d6b63">holds the cluster's private key</text><text x="630" y="171" text-anchor="middle" fill="#5d6b63">SopsSecret → Secret</text>
+    <rect x="530" y="205" width="200" height="200" rx="6" fill="#fff" stroke="#1f4d3a"/><text x="630" y="225" text-anchor="middle" font-weight="700">namespace eventflow</text>
+    <rect x="545" y="237" width="170" height="26" rx="4" fill="#dfe9e2"/><text x="630" y="254" text-anchor="middle">Secret eventflow-secrets</text>
+    <rect x="545" y="270" width="80" height="26" rx="4" fill="#dfe9e2"/><text x="585" y="287" text-anchor="middle">web</text>
+    <rect x="635" y="270" width="80" height="26" rx="4" fill="#dfe9e2"/><text x="675" y="287" text-anchor="middle">api</text>
+    <rect x="545" y="303" width="80" height="26" rx="4" fill="#dfe9e2"/><text x="585" y="320" text-anchor="middle">Job bootstrap</text>
+    <rect x="635" y="303" width="80" height="26" rx="4" fill="#dfe9e2"/><text x="675" y="320" text-anchor="middle">mysql + PVC</text>
+    <rect x="545" y="336" width="170" height="26" rx="4" fill="#dfe9e2"/><text x="630" y="353" text-anchor="middle">Ingress + TLS certificate</text>
+    <text x="630" y="388" text-anchor="middle" fill="#5d6b63">quota, permissions, network denial</text><text x="630" y="401" text-anchor="middle" fill="#5d6b63">set by the frame (tenants)</text>
+    <!-- arrows -->
+    <line x1="160" y1="40" x2="228" y2="34" stroke="#1f4d3a" stroke-width="1.6" marker-end="url(#a)"/>
+    <line x1="335" y1="63" x2="335" y2="93" stroke="#1f4d3a" stroke-width="1.6" marker-end="url(#a)"/><text x="342" y="83" fill="#1f4d3a">docker build / push</text>
+    <line x1="160" y1="66" x2="228" y2="205" stroke="#1f4d3a" stroke-width="1.6" marker-end="url(#a)"/><text x="95" y="150" text-anchor="middle" fill="#1f4d3a">sops edit,</text><text x="95" y="164" text-anchor="middle" fill="#1f4d3a">commit, PR</text>
+    <line x1="160" y1="328" x2="228" y2="328" stroke="#8a3b00" stroke-width="1.6" marker-end="url(#b)"/>
+    <line x1="440" y1="220" x2="528" y2="72" stroke="#1f4d3a" stroke-width="1.6" marker-end="url(#a)"/>
+    <line x1="440" y1="325" x2="528" y2="80" stroke="#8a3b00" stroke-width="1.6" marker-end="url(#b)"/>
+    <line x1="630" y1="90" x2="630" y2="118" stroke="#1f4d3a" stroke-width="1.6" marker-end="url(#a)"/>
+    <line x1="630" y1="176" x2="630" y2="235" stroke="#1f4d3a" stroke-width="1.6" marker-end="url(#a)"/>
+    <line x1="440" y1="124" x2="543" y2="281" stroke="#1f4d3a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#a)"/>
+    <line x1="440" y1="400" x2="528" y2="160" stroke="#8a3b00" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#b)"/>
+  </svg>
+  <figcaption>Figure 1 — Who pushes what, and how it reaches the cluster. Solid lines: Argo CD reads both repositories on <code>main</code>; green dotted line: the cluster downloads the images; orange dotted line: OpenTofu installs the cluster's age key.</figcaption>
+  </figure>
+
+  <h3>The path of a deployment, one sentence per step</h3>
+  <ol>
+    <li>You build the images and push them to GHCR.</li>
+    <li>You put the encrypted passwords and the image version in the chart, and merge into <code>main</code> of <code>infra-hosting-apps-argocd</code>.</li>
+    <li>The administrator adds an <code>eventflow</code> entry in <code>gitops-prod-infra</code>: the namespace and the Argo CD Application come into being.</li>
+    <li>Argo CD reads the chart on <code>main</code> and creates the objects; the SOPS operator decrypts the secrets; MySQL starts, the Job creates the tables, the API and the front end start; cert-manager obtains the certificate.</li>
+    <li>From then on, every commit on <code>main</code> that touches <code>charts/eventflow</code> is deployed automatically.</li>
+  </ol>
+  <div class="box info"><b class="t">Why two GitOps repositories?</b>
+    For security. The developers' repository can only describe "application" objects; anything that could lift the limits (creating a namespace, changing a quota, granting permissions, opening a network flow between namespaces) lives in the administrator's repository. The <code>tenant-eventflow</code> AppProject in fact forbids your chart from creating a <code>Namespace</code>, a <code>ResourceQuota</code>, a <code>RoleBinding</code> or a plaintext <code>Secret</code>.
+  </div>
+</section>
+
+<!-- ============================== 3. CHART ============================== -->
+<section class="chap">
+  <h2>3. What the EventFlow chart installs, exactly</h2>
+  <p>Files of the chart <code>infra-hosting-apps-argocd/charts/eventflow/</code>:</p>
+  <table>
+    <tr><th style="width:36%">File</th><th>Role</th></tr>
+    <tr><td><code>Chart.yaml</code></td><td>Chart name and version (0.1.0). No dependencies: MySQL is described in the chart itself.</td></tr>
+    <tr><td><code>values.yaml</code></td><td><b>The settings you will change</b>: image versions, resources, host, OIDC, emergency account name.</td></tr>
+    <tr><td><code>templates/05-secret.sops.yaml</code></td><td>The 5 secrets, <b>encrypted</b>.</td></tr>
+    <tr><td><code>templates/mysql-statefulset.yaml</code></td><td>MySQL 8.4.13, 10 GiB disk, user UID 999.</td></tr>
+    <tr><td><code>templates/bootstrap-job.yaml</code></td><td>The Job that runs <code>python main.py</code> → <code>bootstrap()</code>.</td></tr>
+    <tr><td><code>templates/deployments.yaml</code></td><td>The <code>eventflow-api</code> and <code>eventflow-web</code> Deployments, with health probes.</td></tr>
+    <tr><td><code>templates/services.yaml</code>, <code>ingress.yaml</code></td><td>Internal addresses and public entry (<code>/api</code> → API, everything else → front end).</td></tr>
+    <tr><td><code>templates/network-policies.yaml</code></td><td>All inbound traffic denied by default; MySQL reachable only from the API and the Job.</td></tr>
+    <tr><td><code>templates/pdb.yaml</code>, <code>prometheus-rules.yaml</code>, <code>service-account.yaml</code>, <code>_helpers.tpl</code></td><td>Tolerance to maintenance, availability alerts, pod identity, shared template snippets.</td></tr>
+  </table>
+
+  <h3>Start-up order (Argo CD "waves")</h3>
+  <table>
+    <tr><th style="width:16%">Wave</th><th>Objects</th><th>Why</th></tr>
+    <tr><td>0</td><td>MySQL StatefulSet and Service (and objects without a wave: Secret, NetworkPolicies…)</td><td>The database must exist before anything else.</td></tr>
+    <tr><td>1</td><td>Job <code>eventflow-bootstrap</code> (<code>Sync</code> hook)</td><td>Creates missing tables, resets all permissions on the <code>admin</code> role, creates the <code>invite</code> role and the <code>Vince</code> emergency account if it doesn't exist. Replayed on every sync (it is idempotent).</td></tr>
+    <tr><td>2</td><td><code>api</code> and <code>web</code> Deployments</td><td>They start on a ready schema.</td></tr>
+  </table>
+
+  <h3>The variables each component receives</h3>
+  <table>
+    <tr><th style="width:22%">Component</th><th>Variable</th><th>Source</th></tr>
+    <tr><td rowspan="4">MySQL</td><td><code>MYSQL_DATABASE</code> = <code>eventflow</code></td><td><code>values.yaml</code> (<code>mysql.database</code>)</td></tr>
+    <tr><td><code>MYSQL_USER</code> = <code>eventflow</code></td><td><code>values.yaml</code> (<code>mysql.username</code>)</td></tr>
+    <tr><td><code>MYSQL_PASSWORD</code></td><td>Secret, key <code>mysql-password</code></td></tr>
+    <tr><td><code>MYSQL_ROOT_PASSWORD</code></td><td>Secret, key <code>mysql-root-password</code></td></tr>
+    <tr><td rowspan="5">API</td><td><code>DATABASE_URL</code></td><td>Secret, key <code>database-url</code></td></tr>
+    <tr><td><code>JWT_SECRET</code></td><td>Secret, key <code>jwt-secret</code></td></tr>
+    <tr><td><code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code></td><td><code>values.yaml</code> (<code>oidc.*</code>) — not secret (public PKCE client)</td></tr>
+    <tr><td><code>OIDC_REDIRECT_URI</code></td><td>Computed: <code>https://&lt;host&gt;/api/auth/callback</code></td></tr>
+    <tr><td colspan="2" class="small">The front end (nginx) receives no variables: it calls the API with relative URLs on <code>/api</code>.</td></tr>
+    <tr><td rowspan="2">Job bootstrap</td><td><code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>ADMIN_USERNAME</code></td><td>As for the API; <code>ADMIN_USERNAME</code> = <code>bootstrap.adminUsername</code> (<code>Vince</code>)</td></tr>
+    <tr><td><code>ADMIN_PASSWORD_HASH</code></td><td>Secret, key <code>admin-password-hash</code></td></tr>
+  </table>
+  <div class="box info"><b class="t">Mapping to local development</b>
+    These are exactly the variables of <code>eventflow/.env.example</code>. Only the values change: in production, the database host is <code>eventflow-mysql</code> (the Service) instead of <code>127.0.0.1</code>, and the OIDC redirect URI is the public URL instead of <code>http://localhost:4200/api/auth/callback</code>.
+  </div>
+
+  <h3>The security imposed on every pod (already met by the chart)</h3>
+  <p>The namespace will be in Pod Security <b>"restricted"</b> mode: a pod that doesn't follow the rules below is <b>rejected</b>. The chart applies them; if you modify it, keep them.</p>
+  <ul>
+    <li>never root: <code>runAsNonRoot: true</code>, UID 1000 (API, Job), 101 (nginx), 999 (MySQL);</li>
+    <li><code>seccompProfile: RuntimeDefault</code>, <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>;</li>
+    <li>read-only file system: only <code>/tmp</code> (and, for MySQL, its data and socket directories) is writable — which is why nginx writes its PID to <code>/tmp</code>;</li>
+    <li>no Kubernetes API access token in the pods (<code>automountServiceAccountToken: false</code>).</li>
+  </ul>
+</section>
+
+<!-- ============================== 4. WORKSTATION ============================== -->
+<section class="chap">
+  <h2>4. Preparing your workstation <span class="who dev">DEVELOPER</span></h2>
+  <p>The platform documentation (<code>infra-hosting/docs/08-operations/admin-environment.md</code>) recommends working in <b>WSL 2</b> on Windows (an Ubuntu Linux integrated into Windows): all scripts and examples are written for a Linux terminal. This guide gives commands in <b>bash (WSL)</b>, with the PowerShell equivalent when it differs.</p>
+
+  <h3>4.1 Installing WSL 2 (once only)</h3>
+  <pre class="ps"><code>wsl --install -d Ubuntu</code></pre>
+  <p>Restart, open "Ubuntu" from the Start menu, choose a Linux user name and password. Your Windows files are visible under <code>/mnt/c/…</code>; it is however faster to clone the repositories inside Linux (<code>~/dev/…</code>).</p>
+
+  <h3>4.2 Required tools</h3>
+  <table>
+    <tr><th style="width:18%">Tool</th><th style="width:34%">What it is used for here</th><th>Installation (Ubuntu/WSL)</th></tr>
+    <tr><td><code>git</code></td><td>Clone, commit, push</td><td><code>sudo apt install git</code></td></tr>
+    <tr><td><code>age</code></td><td>Create your key pair</td><td><code>sudo apt install age</code></td></tr>
+    <tr><td><code>sops</code></td><td>Read / modify the encrypted secrets</td><td>Binary from <code>github.com/getsops/sops/releases</code> (version ≥ 3.13, the one that encrypted the file), copied to <code>/usr/local/bin/sops</code></td></tr>
+    <tr><td><code>helm</code></td><td>Check the chart rendering</td><td>Official procedure at <code>helm.sh/docs/intro/install</code></td></tr>
+    <tr><td><code>docker</code></td><td>Build and push the images</td><td>Docker Desktop (already installed on this workstation) with WSL integration enabled</td></tr>
+    <tr><td><code>python3</code></td><td>Generate passwords and the argon2 hash</td><td><code>sudo apt install python3 python3-venv</code></td></tr>
+    <tr><td><code>kubectl</code> + <code>kubelogin</code> + <code>fwknop</code></td><td>Observe the cluster (optional: Argo CD is enough day to day)</td><td>See <code>infra-hosting/docs/05-security/kubectl-oidc-access.md</code></td></tr>
+    <tr><td><code>yq</code></td><td>Read YAML on the command line (convenience)</td><td><code>sudo snap install yq</code></td></tr>
+  </table>
+  <p>Without WSL, on native Windows: <code>winget install FiloSottile.age</code>, <code>winget install Mozilla.SOPS</code>, <code>winget install Helm.Helm</code> (check the identifiers with <code>winget search</code>).</p>
+
+  <h3>4.3 Access to request</h3>
+  <table>
+    <tr><th style="width:40%">Access</th><th>From whom / how</th></tr>
+    <tr><td>Write access to <code>my-organisation/infra-hosting-apps-argocd</code></td><td>A GitHub administrator of the GitHub organisation.</td></tr>
+    <tr><td>Permission to publish packages to <code>ghcr.io/my-organisation</code></td><td>An organisation administrator; you will then create a <code>write:packages</code> token (PAT).</td></tr>
+    <tr><td>Your <code>age</code> public key in <code>.sops.yaml</code></td><td>Already done for Vincent (<code>age1j3udwv6…zac6w</code>), for EventFlow files only. A new person follows chapter 5.</td></tr>
+    <tr><td>Account in the <code>devs</code> group (Authelia/LLDAP)</td><td>The administrator. It grants access to Argo CD (<code>argocd.example.org</code>) and, through the frame, the <code>kubectl</code> <code>admin</code> role limited to the <code>eventflow</code> namespace.</td></tr>
+  </table>
+
+  <h3>4.4 Getting the repositories</h3>
+  <pre class="sh"><code>mkdir -p ~/dev &amp;&amp; cd ~/dev
+git clone git@github.com:my-organisation/infra-hosting-apps-argocd.git
+cd infra-hosting-apps-argocd
+git switch feat/eventflow      <span class="c"># the branch carrying the EventFlow chart</span></code></pre>
+</section>
+
+<!-- ============================== 5. AGE KEY ============================== -->
+<section class="chap">
+  <h2>5. Your personal <code>age</code> key: creating it, getting it recognised</h2>
+
+  <h3><span class="step">5.1</span> Creating the key pair <span class="who dev">DEVELOPER</span></h3>
+  <pre class="sh"><code>mkdir -p ~/.config/sops/age
+age-keygen -o ~/.config/sops/age/keys.txt
+chmod 600 ~/.config/sops/age/keys.txt</code></pre>
+  <p>The command prints <code>Public key: age1…</code>. The <code>keys.txt</code> file contains the <b>private</b> key (the <code>AGE-SECRET-KEY-1…</code> line).</p>
+  <div class="box stop"><b class="t">The private key never leaves your workstation</b>
+    Not by e-mail, not on Teams, not in a repository, not in a screenshot. Back it up in your password manager: <b>losing it leaves you blind</b> to the secrets (another recipient would have to re-add you with a new key). If it leaks, everything it could decrypt, <b>Git history included</b>, must be considered compromised.
+  </div>
+  <p>If you stay on native Windows, SOPS looks for the key in <code>%AppData%\sops\age\keys.txt</code>, or wherever the <code>SOPS_AGE_KEY_FILE</code> variable points:</p>
+  <pre class="ps"><code>$env:SOPS_AGE_KEY_FILE = "$HOME\.config\sops\age\keys.txt"</code></pre>
+
+  <h3><span class="step">5.2</span> Sending the public key</h3>
+  <p>Send only the <code>age1…</code> line to an administrator (it is not secret).</p>
+
+  <h3><span class="step">5.3</span> The administrator adds it <span class="who adm">ADMINISTRATOR</span></h3>
+  <p>Recipients are declared in <code>infra-hosting-apps-argocd/.sops.yaml</code>. For EventFlow, a <b>dedicated</b> rule is placed first (SOPS applies the first rule that matches the path):</p>
+  <pre class="yml"><code>creation_rules:
+  - path_regex: charts/eventflow/templates/[^/]*secret\.sops\.yaml$
+    encrypted_suffix: Templates
+    key_groups:
+      - age:
+          - age1z7xnqe7…mc4usz9w7ck   <span class="c"># production cluster (OVH) — ESSENTIAL</span>
+          - age13kpgv4a…jskwlymy      <span class="c"># Benjamin (administrator)</span>
+          - age1s229pav…qpf57uv       <span class="c"># Donald</span>
+          - age17ts62s8…f6etf3yqdlxg0g <span class="c"># Esteban</span>
+          - age1j3udwv6…h9qs7zac6w    <span class="c"># Vincent (eventflow only)</span>
+  - path_regex: secret\.sops\.yaml$          <span class="c"># general rule: only the first 4</span>
+    …</code></pre>
+  <p>Adding a person = adding their line, then "re-locking" the existing file so it carries one more lock, <b>without ever writing the plaintext to disk</b>:</p>
+  <pre class="sh"><code>sops updatekeys -y charts/eventflow/templates/05-secret.sops.yaml
+git add .sops.yaml charts/eventflow/templates/05-secret.sops.yaml
+git commit -m "chore(eventflow): add the age key of &lt;first-name&gt;"</code></pre>
+  <div class="box stop"><b class="t">Never remove the cluster's key</b>
+    <code>age1z7xnqe7…</code> is the cluster's key. Without it, the operator can no longer decrypt: the Secret is not produced, and the pods stay stuck in <code>CreateContainerConfigError</code>.
+  </div>
+  <div class="box warn"><b class="t">Removing someone does not take back what they have already read</b>
+    After a removal, the values must also be changed (chapter 13): the former recipient keeps the Git history and can decrypt old versions with their key.
+  </div>
+  <div class="box ok"><b class="t">Checking that your key works</b>
+  <pre class="sh"><code>cd ~/dev/infra-hosting-apps-argocd
+sops decrypt charts/eventflow/templates/05-secret.sops.yaml &gt; /dev/null &amp;&amp; echo "OK, I can decrypt"</code></pre>
+  The <code>&gt; /dev/null</code> discards the output: you test access without displaying the passwords. The error message <code>failed to get the data key</code> = your key is not (yet) a recipient, or <code>keys.txt</code> is not in the right place.
+  </div>
+</section>
+
+<!-- ============================== 6. ENCRYPTED FILE ============================== -->
+<section class="chap">
+  <h2>6. Understanding an encrypted secrets file</h2>
+  <p>Open <code>charts/eventflow/templates/05-secret.sops.yaml</code> in an editor: it is readable, except for the values.</p>
+  <pre class="yml"><code><span class="c"># Comments: ALWAYS before apiVersion (otherwise they would be encrypted too)</span>
+apiVersion: isindir.github.com/v1alpha3      <span class="c"># ← plaintext: Argo CD must know what it is applying</span>
+kind: SopsSecret
+metadata:
+    name: eventflow
+    namespace: eventflow
+spec:
+    secretTemplates:                          <span class="c"># ← everything under this key is encrypted</span>
+        - name: ENC[AES256_GCM,data:dgp8…,type:str]      <span class="c"># = "eventflow-secrets"</span>
+          stringData:
+            mysql-password: ENC[AES256_GCM,data:thm5…,type:str]
+            mysql-root-password: ENC[…]
+            database-url: ENC[…]
+            jwt-secret: ENC[…]
+            admin-password-hash: ENC[…]
+sops:                                         <span class="c"># ← technical block managed by SOPS: do not touch</span>
+    age:
+        - recipient: age1z7xnqe7…             <span class="c"># one "lock" per recipient</span>
+          enc: |  -----BEGIN AGE ENCRYPTED FILE----- …
+    encrypted_suffix: Templates
+    lastmodified: "2026-11-19T14:49:00Z"
+    mac: ENC[…]                               <span class="c"># integrity seal: a manual edit breaks it</span></code></pre>
+
+  <h3>What to remember</h3>
+  <ul>
+    <li><b><code>encrypted_suffix: Templates</code></b>: only keys whose name ends in <code>Templates</code> (hence <code>secretTemplates</code>) are encrypted. Everything else stays readable so that Argo CD and <i>pull request</i> reviewers can see <i>which</i> secret changes.</li>
+    <li>Key names (<code>mysql-password</code>…) stay readable; only the <b>values</b> are encrypted.</li>
+    <li>The <code>sops:</code> block contains the file's data key, encrypted once per recipient, and a <b>MAC</b> (seal). If you edit an <code>ENC[…]</code> value by hand, the seal no longer matches and the file becomes undecryptable: <b>always go through <code>sops</code></b>.</li>
+    <li>The file is in <code>templates/</code> because Helm only renders that folder: it reaches the cluster as an ordinary object, still encrypted.</li>
+  </ul>
+
+  <h3>The complete journey of a password</h3>
+  <ol>
+    <li>You write the value with <code>sops edit</code>: it is encrypted for the 5 recipients as soon as you save.</li>
+    <li>You commit: Git contains only ciphertext.</li>
+    <li>Argo CD applies the <code>SopsSecret</code> object as is in the <code>eventflow</code> namespace.</li>
+    <li>The operator (namespace <code>sops</code>) decrypts it with the cluster's private key — installed by OpenTofu (<code>infra-hosting/tofu-prod/sops.tf</code>), the only secret that does not come from Git — and creates the <code>Secret</code> <code>eventflow-secrets</code>.</li>
+    <li>The pods read this Secret as environment variables.</li>
+  </ol>
+  <div class="box stop"><b class="t">Three absolute prohibitions</b>
+    <ol style="margin-bottom:0">
+      <li>Never a plaintext value in Git, not even "temporarily", not even in a commit reverted later: <b>Git history is forever</b>.</li>
+      <li>Never a Secret "created by hand" with <code>kubectl</code>: what isn't in Git doesn't exist on the day the cluster is rebuilt (and Argo CD might overwrite it).</li>
+      <li>Never <code>sops decrypt file &gt; plaintext-file.yaml</code>: a plaintext file on disk always ends up committed or copied.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================== 7. CONFIGURING THE SECRETS ============================== -->
+<section class="chap">
+  <h2>7. Configuring EventFlow's passwords <span class="who dev">DEVELOPER</span></h2>
+
+  <h3>7.1 Current state: what is done, what remains</h3>
+  <p>According to the chart's <code>README.md</code>, the 5 values were <b>randomly generated</b> when the file was created, and nobody has read them. In practice:</p>
+  <table>
+    <tr><th style="width:24%">Key</th><th style="width:40%">Role</th><th>Action before the 1st deployment</th></tr>
+    <tr><td><code>mysql-password</code></td><td>Password of the MySQL user <code>eventflow</code></td><td>None (random value already correct).</td></tr>
+    <tr><td><code>mysql-root-password</code></td><td>MySQL <code>root</code> password</td><td>None.</td></tr>
+    <tr><td><code>database-url</code></td><td>API connection string; <b>contains</b> <code>mysql-password</code></td><td>None, but <b>check it</b> (section 7.4).</td></tr>
+    <tr><td><code>jwt-secret</code></td><td>Key that signs sessions (≥ 32 characters, otherwise the API refuses to start)</td><td>None.</td></tr>
+    <tr><td><code>admin-password-hash</code></td><td>argon2 hash of the password of the local emergency account <code>Vince</code></td><td><b>To be replaced</b> if you want to be able to use this account: the current value is a random hash that matches <b>no</b> password ("closed" account).</td></tr>
+  </table>
+  <div class="box info"><b class="t">Should the emergency account be opened?</b>
+    Users sign in with their SSO account (Authentik) and arrive with the <code>invite</code> role, <b>without any permission</b>. Only a user who has <code>roles.write</code> can assign a role. At the first deployment, <b>nobody has this permission</b> except the local account <code>Vince</code> (role <code>admin</code>). So it must be opened, at least to appoint the first Authentik administrator. And it must be done <b>before</b> the first deployment: see the red box in section 7.3.
+  </div>
+
+  <h3>7.2 Choosing your editor for <code>sops edit</code></h3>
+  <p><code>sops edit</code> decrypts the file <b>in memory / into a temporary file</b>, opens your editor, then re-encrypts on close. You must tell it which editor to use and to wait for it to close:</p>
+  <pre class="sh"><code>export SOPS_EDITOR="code --wait"   <span class="c"># VS Code (or "nano", simpler in a terminal)</span></code></pre>
+  <pre class="ps"><code>$env:SOPS_EDITOR = "code --wait"</code></pre>
+
+  <h3>7.3 Opening the emergency account: setting an argon2 hash</h3>
+  <p><b>Why a hash and not the password?</b> An argon2 hash is the result of a one-way computation: you can check that a typed password matches, but you cannot recover the password from the hash. Even if the Secret leaked, the password would not.</p>
+  <div class="box ok"><b class="t">The easy way: the provided script</b>
+  The project contains <code>tools/open-emergency-account.py</code>, which does steps b) and c) in one go: it asks for the password twice without displaying it (16 characters minimum), computes the hash, writes it encrypted with <code>sops set --value-stdin</code> (nothing is passed as a command-line argument) then reads it back to check that it matches.
+  <pre class="ps"><code>cd C:\path\to\eventflow
+Back\.venv\Scripts\python.exe tools\open-emergency-account.py ..\infra-hosting-apps-argocd\charts\eventflow\templates\05-secret.sops.yaml</code></pre>
+  Then just commit the file (section 7.6). Steps a) to c) below detail what the script does.</div>
+  <h4>a) Choose a strong password and store it</h4>
+  <p>At least 16 characters, generated by your password manager, stored in that manager. It will not be written anywhere else.</p>
+  <h4>b) Compute the hash</h4>
+  <p>With the project's Python environment (Windows, from <code>eventflow/Back</code>):</p>
+  <pre class="ps"><code>cd C:\path\to\eventflow\Back
+.venv\Scripts\python.exe -c "import getpass; from pwdlib import PasswordHash; print(PasswordHash.recommended().hash(getpass.getpass('Password: ')))"</code></pre>
+  <p>Or under WSL, in a throwaway environment:</p>
+  <pre class="sh"><code>python3 -m venv /tmp/h &amp;&amp; /tmp/h/bin/pip -q install "pwdlib[argon2]"
+/tmp/h/bin/python -c "import getpass; from pwdlib import PasswordHash; print(PasswordHash.recommended().hash(getpass.getpass('Password: ')))"</code></pre>
+  <p><code>getpass</code> hides the input (the chart's README uses <code>input()</code>, which shows it on screen). The result looks like <code>$argon2id$v=19$m=65536,t=3,p=4$…$…</code>. The API rejects any value that doesn't start with <code>$argon2</code>.</p>
+  <h4>c) Write it into the encrypted file</h4>
+  <pre class="sh"><code>cd ~/dev/infra-hosting-apps-argocd
+sops edit charts/eventflow/templates/05-secret.sops.yaml</code></pre>
+  <p>The editor shows the file <b>in plaintext</b>. Replace only the value of <code>admin-password-hash</code>, <b>between single quotes</b> (the <code>$</code> and <code>,</code> must remain text):</p>
+  <pre class="yml"><code>            admin-password-hash: '$argon2id$v=19$m=65536,t=3,p=4$xxxxxxxx$yyyyyyyyyyyy'</code></pre>
+  <p>Save, <b>close the tab</b>: SOPS re-encrypts and updates <code>lastmodified</code> and <code>mac</code>. Editor-free variant (the outer single quotes stop the shell from interpreting the <code>$</code>):</p>
+  <pre class="sh"><code>sops set charts/eventflow/templates/05-secret.sops.yaml \
+  '["spec"]["secretTemplates"][0]["stringData"]["admin-password-hash"]' \
+  '"$argon2id$v=19$m=65536,t=3,p=4$xxxxxxxx$yyyyyyyyyyyy"'</code></pre>
+  <div class="box stop"><b class="t">This hash is only used ONCE</b>
+    The bootstrap Job only creates the <code>Vince</code> account if it <b>does not exist yet</b> in the database. From the first deployment on, the account is created with whatever hash is present at that moment — including the random hash if you changed nothing. Changing <code>admin-password-hash</code> in the file afterwards <b>will have no effect</b>: the hash would have to be changed directly in the database (chapter 13). So do this step <b>before</b> the administrator declares the Application.
+  </div>
+
+  <h3>7.4 Checking that the values are consistent, without displaying them</h3>
+  <p><code>database-url</code> must contain exactly <code>mysql-password</code> and point to the MySQL Service. Expected format:</p>
+  <pre><code>mysql+pymysql://eventflow:&lt;mysql-password&gt;@eventflow-mysql:3306/eventflow</code></pre>
+  <p>This script checks all of that and only prints <code>OK</code> / <code>MISMATCH</code>:</p>
+  <pre class="sh"><code>sops decrypt --output-type json charts/eventflow/templates/05-secret.sops.yaml | python3 -c '
+import json, sys, urllib.parse as u
+d = json.load(sys.stdin)["spec"]["secretTemplates"][0]
+s, url = d["stringData"], u.urlsplit(d["stringData"]["database-url"])
+checks = {
+  "Secret name = eventflow-secrets": d["name"] == "eventflow-secrets",
+  "scheme mysql+pymysql": url.scheme == "mysql+pymysql",
+  "user eventflow": url.username == "eventflow",
+  "URL password = mysql-password": u.unquote(url.password or "") == s["mysql-password"],
+  "host eventflow-mysql": url.hostname == "eventflow-mysql",
+  "database eventflow": url.path == "/eventflow",
+  "jwt-secret >= 32 characters": len(s["jwt-secret"]) >= 32,
+  "admin-password-hash argon2": s["admin-password-hash"].startswith("$argon2"),
+}
+for k, v in checks.items(): print("OK       " if v else "MISMATCH ", k)'</code></pre>
+  <p>Everything must print <code>OK</code>. A <code>MISMATCH</code> on the host may be intentional (for example a fully qualified name <code>eventflow-mysql.eventflow.svc</code>): read the value with <code>sops edit</code> to decide.</p>
+
+  <h3>7.5 If you need to (re)generate a random value</h3>
+  <pre class="sh"><code>python3 -c "import secrets; print(secrets.token_hex(24))"   <span class="c"># 48 hexadecimal characters</span></code></pre>
+  <p>Prefer hexadecimal for MySQL passwords: it contains no character that needs escaping in a URL (<code>@ : / ? #</code> would break <code>database-url</code>). Before the first deployment, you can freely change the MySQL passwords (copying <code>mysql-password</code> into <code>database-url</code>). <b>Afterwards</b>, it is a specific procedure (chapter 13).</p>
+
+  <h3>7.6 Committing</h3>
+  <pre class="sh"><code>git diff --stat                        <span class="c"># only 05-secret.sops.yaml should have changed</span>
+git diff charts/eventflow/templates/05-secret.sops.yaml | grep -c argon2   <span class="c"># must print 0: nothing in plaintext</span>
+git add charts/eventflow/templates/05-secret.sops.yaml
+git commit -m "feat(eventflow): open the emergency account"</code></pre>
+
+  <h3>7.7 (If needed) Private images: adding a pull secret</h3>
+  <p>The chart assumes <b>public</b> GHCR packages (<code>imagePullSecretName: ""</code>). If they must stay private, add a second item to <code>secretTemplates</code> in the <code>SopsSecret</code>, via <code>sops edit</code>, then set its name in <code>values.yaml</code>:</p>
+  <pre class="yml"><code>        - name: ghcr-pull
+          type: kubernetes.io/dockerconfigjson
+          stringData:
+            .dockerconfigjson: '{"auths":{"ghcr.io":{"auth":"&lt;base64 of ci-service-account:PAT read:packages&gt;"}}}'</code></pre>
+  <pre class="yml"><code>imagePullSecretName: ghcr-pull       <span class="c"># in values.yaml</span></code></pre>
+  <p>The token is that of the <code>ci-service-account</code> service account, with the <code>read:packages</code> permission only, as for livescore and myaccount (ask the administrator).</p>
+</section>
+
+<!-- ============================== 8. IMAGES ============================== -->
+<section class="chap">
+  <h2>8. Building and publishing the Docker images <span class="who dev">DEVELOPER</span></h2>
+
+  <h3>8.1 Checking the application before freezing it</h3>
+  <pre class="ps"><code>cd C:\path\to\eventflow\Front
+npm ci; npm run build
+cd ..\Back
+.venv\Scripts\python.exe -m pytest tests -q</code></pre>
+
+  <h3>8.2 Logging in to the GHCR registry</h3>
+  <p>On GitHub, create a "classic" token (<i>Settings → Developer settings → Personal access tokens</i>) with the <code>write:packages</code> permission, authorised for the GitHub organisation (SSO). Then:</p>
+  <pre class="ps"><code>docker login ghcr.io -u &lt;your-github-username&gt;
+<span class="c"># paste the token when the password is requested (it is not displayed)</span></code></pre>
+
+  <h3>8.3 Building, tagging, pushing</h3>
+  <p>From the root of the <code>eventflow/</code> project. The version must be the same everywhere (here <code>0.1.0</code>, the one in <code>values.yaml</code>):</p>
+  <pre class="ps"><code>cd C:\path\to\eventflow
+$v = "0.1.0"
+docker build -t ghcr.io/my-organisation/eventflow-api:$v Back
+docker build -t ghcr.io/my-organisation/eventflow-web:$v Front
+docker push ghcr.io/my-organisation/eventflow-api:$v
+docker push ghcr.io/my-organisation/eventflow-web:$v</code></pre>
+  <div class="box warn"><b class="t">The cluster is x86-64 (amd64)</b>
+    The OVH nodes are x86-64 machines. If you ever build from an Apple-silicon Mac, add <code>--platform linux/amd64</code> to <code>docker build</code>, otherwise the pod fails with <code>exec format error</code>.
+  </div>
+  <div class="box stop"><b class="t">A published tag is never reused</b>
+    The chart uses <code>pullPolicy: IfNotPresent</code>: a node that has already downloaded <code>0.1.0</code> will never download it again. Pushing a different image under the same tag therefore gives different pods depending on the node. Any change = <b>new version</b> (<code>0.1.1</code>…), never <code>latest</code>.
+  </div>
+
+  <h3>8.4 Making the packages public (or go to section 7.7)</h3>
+  <p>On <code>github.com/orgs/my-organisation/packages</code>, open each package → <i>Package settings</i> → <i>Change visibility</i> → <i>Public</i>. Check from a machine not logged in to GHCR:</p>
+  <pre class="ps"><code>docker logout ghcr.io
+docker pull ghcr.io/my-organisation/eventflow-api:0.1.0    <span class="c"># must succeed without authentication</span></code></pre>
+  <p class="small">Making the images public exposes no secret: they contain only the code (no password is baked in, everything arrives through the Secret at start-up). They do, however, expose the compiled source code: this is a decision to be approved.</p>
+
+  <h3>8.5 Testing the image locally (recommended)</h3>
+  <p>With the MySQL from <code>compose.yaml</code> already running and your local <code>.env</code>:</p>
+  <pre class="ps"><code>docker run --rm --env-file .env -e DATABASE_URL="mysql+pymysql://eventflow:&lt;local-password&gt;@host.docker.internal:3306/eventflow" `
+  --read-only --tmpfs /tmp -p 8080:8080 ghcr.io/my-organisation/eventflow-api:0.1.0
+<span class="c"># then http://localhost:8080/api/health in the browser</span></code></pre>
+  <p><code>--read-only --tmpfs /tmp</code> reproduces the cluster's constraint (read-only root): if the image works this way, it will work there. The bootstrap Job also applies the Alembic migrations: <code>docker run … python main.py</code> with the <code>ADMIN_*</code> variables lets you test it against the local MySQL.</p>
+
+  <h3>8.6 Going further: automating</h3>
+  <p>The folder is a local Git repository (branch <code>main</code>), not yet published on GitHub. Once published (for example <code>my-organisation/eventflow</code>), tag each built version (<code>git tag v0.1.0</code>); a GitHub Actions workflow triggered on a Git tag <code>v0.1.1</code> will be able to build and push both images, like the other applications do. This avoids images built from a workstation with uncommitted files.</p>
+</section>
+
+<!-- ============================== 9. VALIDATE & DELIVER ============================== -->
+<section class="chap">
+  <h2>9. Validating the chart offline, then delivering it to <code>main</code> <span class="who dev">DEVELOPER</span></h2>
+
+  <h3>9.1 Checks before any commit</h3>
+  <pre class="sh"><code>cd ~/dev/infra-hosting-apps-argocd
+helm lint charts/eventflow
+helm template eventflow charts/eventflow --namespace eventflow &gt; /tmp/rendered.yaml
+grep -E '^kind:' /tmp/rendered.yaml | sort | uniq -c       <span class="c"># the kinds produced</span>
+grep -E 'image:' /tmp/rendered.yaml | sort -u              <span class="c"># the images and their versions</span></code></pre>
+  <p>Expected kinds (all allowed by the frame's AppProject): <code>Deployment</code> x2, <code>Ingress</code>, <code>Job</code>, <code>NetworkPolicy</code> x2, <code>PodDisruptionBudget</code> x2, <code>PrometheusRule</code>, <code>Service</code> x3, <code>ServiceAccount</code>, <code>SopsSecret</code>, <code>StatefulSet</code>.</p>
+  <div class="box warn"><b class="t">Adding an object kind = a request to the administrator</b>
+    If you ever add a kind missing from this list (a <code>CronJob</code> is already allowed; so is a <code>ConfigMap</code>), check that it appears in <code>tenantNamespaceResources</code> of <code>gitops-prod-infra/charts/tenants/values.yaml</code>. Otherwise the sync fails with a message naming the rejected kind.
+  </div>
+  <p>Security check on the rendering, for each pod:</p>
+  <pre class="sh"><code>grep -c 'runAsNonRoot: true' /tmp/rendered.yaml          <span class="c"># 4 (api, web, mysql, bootstrap)</span>
+grep -c 'readOnlyRootFilesystem: true' /tmp/rendered.yaml <span class="c"># 4</span>
+grep -c 'type: RuntimeDefault' /tmp/rendered.yaml          <span class="c"># 4</span></code></pre>
+
+  <h3>9.2 Delivering: pushing the branch and opening a pull request</h3>
+  <pre class="sh"><code>git push origin feat/eventflow
+gh pr create --base main --head feat/eventflow \
+  --title "feat(eventflow): EventFlow chart" \
+  --body "EventFlow chart (front end, API, MySQL). Emergency account opened. Images 0.1.0 published."</code></pre>
+  <p>Have it reviewed by the administrator, then merge. <b>At this stage nothing deploys</b>: no Argo CD Application points to <code>charts/eventflow</code> yet. This is intended: the chart is on <code>main</code>, ready, when the administrator sets up the frame.</p>
+  <div class="box info"><b class="t">Repository conventions</b>
+    Commit messages and documentation in French; object names, labels and keys in English; image versions pinned exactly; comments describe the current state, not the history; an intentional absence is commented.
+  </div>
+</section>
+
+<!-- ============================== 10. ADMIN ============================== -->
+<section class="chap">
+  <h2>10. What the administrator does in <code>gitops-prod-infra</code> <span class="who adm">ADMINISTRATOR</span></h2>
+  <p>The chart's <code>README.md</code> lists what it expects from the administrator. This chapter details it so the developer knows what to ask for and can check. The changes are made on a branch of <code>gitops-prod-infra</code>, in one <i>pull request</i>.</p>
+
+  <h3><span class="step">10.1</span> Declaring the frame: <code>charts/tenants/values.yaml</code></h3>
+  <p>Add an entry to the <code>tenants</code> list, following the others. Quota taken from the measurement in the chart's README (sum of the rendered <code>requests</code>/<code>limits</code>, x2, rounded up):</p>
+  <pre class="yml"><code>  # EventFlow, event management (Angular front end, FastAPI API, MySQL 8.4).
+  # Quota measured on the rendering (api 1, web 1, mysql 1, bootstrap Job 1):
+  #   requests.cpu    450m (100 + 50 + 250 + 50)      x2 -> 1
+  #   requests.memory 1152Mi (192 + 64 + 768 + 128)   x2 = 2.25Gi -> 3Gi
+  #   limits.memory   1920Mi (512 + 128 + 1024 + 256) x2 = 3.75Gi -> 4Gi
+  #   pods 4 x2 = 8; persistentvolumeclaims 1 x2 = 2
+  - name: eventflow
+    repoURL: ssh://git@github.com/my-organisation/infra-hosting-apps-argocd
+    path: charts/eventflow
+    targetRevision: main
+    syncWave: "8"
+    # First deployment with manual sync, to be switched to automatic after validation.
+    automated: false
+    sourceRepos: []
+    registries:
+      - ghcr.io/my-organisation/
+      - docker.io/mysql
+    # `eventflow.srv.` already answers on the VIP (wildcard of the `srv.` zone).
+    hosts:
+      - eventflow.example.org
+    devGroups: [devs]
+    quota:
+      requests.cpu: "1"
+      requests.memory: 3Gi
+      limits.memory: 4Gi
+      pods: "8"
+      persistentvolumeclaims: "2"
+    limitRange:
+      defaultRequest: {cpu: 10m, memory: 32Mi}
+      default: {memory: 256Mi}
+    egress: []
+    ignoreDifferences:
+      # A StatefulSet's PVC templates are immutable and Kubernetes fills them in.
+      - group: apps
+        kind: StatefulSet
+        namespace: eventflow
+        jsonPointers:
+          - /spec/volumeClaimTemplates
+    syncOptions:
+      - RespectIgnoreDifferences=true</code></pre>
+  <p><b>What this entry produces</b> (chart <code>tenants</code>): the <code>eventflow</code> namespace in Pod Security <code>restricted</code> (never deleted if the entry disappears: <code>Prune=false,Delete=false</code>), the <code>tenant-eventflow</code> AppProject (your chart can only write into this namespace, and only the listed kinds), the <code>eventflow</code> Application, the <code>ResourceQuota</code>, the <code>LimitRange</code>, a deny NetworkPolicy and the <code>RoleBinding</code> giving the <code>devs</code> group the <code>admin</code> role on this namespace only.</p>
+  <p class="small"><code>sourceRepos: []</code>: EventFlow has no external subchart (the other applications declare the CloudPirates OCI registry for PostgreSQL/Valkey). <code>automated: false</code> is a cautious proposal for the first deployment; livescore, myaccount and avs are automatic.</p>
+
+  <h3><span class="step">10.2</span> Opening the namespace to the admin project: <code>charts/argocd-projects/values.yaml</code></h3>
+  <p>In the <code>tenants</code> project, add the namespace (otherwise the <code>tenants</code> Application refuses to sync, with a message naming it):</p>
+  <pre class="yml"><code>  - name: tenants
+    namespaces:
+      - argocd
+      - livescore
+      - myaccount
+      - other-app
+      - avs
+      - eventflow      <span class="c"># ← added</span></code></pre>
+  <p>Then run the rendering tests: <code>bash charts/tenants/tests/render-test.sh</code> and <code>bash charts/argocd-projects/tests/render-test.sh</code>.</p>
+
+  <h3><span class="step">10.3</span> Network: commenting the intentional absence</h3>
+  <p>In <code>charts/network-policies/values.yaml</code>, <code>namespaces</code> list, <b>do not</b> add <code>eventflow</code> (the "intra-namespace" rule is additive and would cancel the chart's fine-grained isolation, which only allows MySQL from the API and the Job). Only add a comment, so that the absence doesn't look like an oversight:</p>
+  <pre class="yml"><code>  # 🛑 `eventflow` IS INTENTIONALLY ABSENT: a developer application, its
+  # fine-grained isolation (deny by default, MySQL reachable only by the API and the Job) lives in
+  # infra-hosting-apps-argocd/charts/eventflow/templates/network-policies.yaml.</code></pre>
+
+  <h3><span class="step">10.4</span> Consistent MySQL backup: <code>charts/velero/values.yaml</code></h3>
+  <p>Velero already copies the whole namespace, but a copy of a MySQL disk taken mid-write may be inconsistent. A <i>hook</i> is added that runs a <code>mysqldump</code> just before, following the GLPI example:</p>
+  <pre class="yml"><code>          - name: eventflow-mysql-dump
+            includedNamespaces: [eventflow]
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: eventflow
+                app.kubernetes.io/component: mysql
+            pre:
+              - exec:
+                  container: mysql
+                  command:
+                    - sh
+                    - -ec
+                    - MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --events eventflow &gt; /var/lib/mysql/eventflow.sql.tmp &amp;&amp; mv /var/lib/mysql/eventflow.sql.tmp /var/lib/mysql/eventflow.sql
+                  onError: Fail
+                  timeout: 10m</code></pre>
+  <p>Restoring = <code>mysql -uroot -p eventflow &lt; /var/lib/mysql/eventflow.sql</code> in the restored pod. The integration contract requires a <b>restore test</b> before going live.</p>
+
+  <h3><span class="step">10.5</span> Authentik: the redirect URI</h3>
+  <p>In the Authentik interface (<code>login.example.org</code>, OAuth2 provider <code>eventflow</code>), add exactly this to the <i>Redirect URIs</i>:</p>
+  <pre><code>https://eventflow.example.org/api/auth/callback</code></pre>
+  <p>Keep <code>http://localhost:4200/api/auth/callback</code> for local development. A URI that differs by one character (trailing slash, <code>http</code>) causes a <code>redirect_uri</code> error at sign-in.</p>
+
+  <h3><span class="step">10.6</span> Documentation</h3>
+  <p>Add the EventFlow line to the table in <code>infra-hosting/docs/04-services/README.md</code>: URL, versions (application 0.1.0, chart 0.1.0, MySQL 8.4.13), criticality, backup scope (MySQL PVC 10 GiB, Velero dump, encrypted secrets in Git).</p>
+
+  <h3>10.7 Nothing to do for DNS, certificate, WAF</h3>
+  <ul>
+    <li><b>DNS</b>: the <code>*.example.org</code> wildcard already points to the cluster's public address.</li>
+    <li><b>Certificate</b>: the Ingress annotation <code>cert-manager.io/cluster-issuer: letsencrypt-production</code> is enough.</li>
+    <li><b>WAF / CrowdSec</b>: global to Traefik.</li>
+    <li><b>OpenTofu</b>: the cluster's age key and the SOPS operator are already in place.</li>
+  </ul>
+</section>
+
+<!-- ============================== 11. FIRST DEPLOYMENT ============================== -->
+<section class="chap">
+  <h2>11. The first deployment, and how to check that it succeeded</h2>
+
+  <h3>11.1 Prerequisites (all ticked before syncing)</h3>
+  <ul class="check">
+    <li><code>api</code> and <code>web</code> 0.1.0 images published and downloadable by the cluster (public or pull secret).</li>
+    <li><code>admin-password-hash</code> replaced with the hash of a known password (section 7.3).</li>
+    <li>Chart merged into <code>main</code> of <code>infra-hosting-apps-argocd</code>.</li>
+    <li>Administrator's pull request merged into <code>main</code> of <code>gitops-prod-infra</code>, <code>tenants</code> Application synced.</li>
+    <li>Redirect URI declared in Authentik.</li>
+  </ul>
+
+  <h3>11.2 Syncing from Argo CD</h3>
+  <ol>
+    <li>Open <code>https://argocd.example.org</code>, sign in via Authelia (account in the <code>devs</code> group, two-factor).</li>
+    <li>Open the <b>eventflow</b> application. It is <i>OutOfSync</i> (nothing has been created yet).</li>
+    <li>Click <b>Sync</b> → <b>Synchronize</b>. Watch the tree build up wave by wave.</li>
+  </ol>
+
+  <h3>11.3 What you should see, in order</h3>
+  <table>
+    <tr><th style="width:30%">Step</th><th>Sign that it's fine</th><th style="width:30%">If it gets stuck</th></tr>
+    <tr><td>SopsSecret → Secret</td><td>The Secret <code>eventflow-secrets</code> appears under the SopsSecret</td><td>Chapter 14, "Secret" rows</td></tr>
+    <tr><td>MySQL (wave 0)</td><td>Pod <code>eventflow-mysql-0</code> <i>Running</i>, ready (1 to 3 min the first time: initialisation)</td><td><code>Pending</code> = disk; <code>CrashLoop</code> = logs</td></tr>
+    <tr><td>Bootstrap (wave 1)</td><td>Job <code>eventflow-bootstrap</code> <i>Succeeded</i> then disappears (deleted after success)</td><td>Job logs</td></tr>
+    <tr><td>API and front end (wave 2)</td><td>Deployments <i>Healthy</i>, 1/1</td><td>API pod logs</td></tr>
+    <tr><td>Certificate</td><td>Secret <code>eventflow-tls</code> present, valid padlock in the browser</td><td><code>kubectl get certificate,challenge</code></td></tr>
+  </table>
+
+  <h3>11.4 Checking from the command line (optional)</h3>
+  <p>With <code>kubectl</code> access through OIDC (the reference kubeconfig from <code>kubectl-oidc-access.md</code> sends the fwknop knock packet itself):</p>
+  <pre class="sh"><code>kubectl -n eventflow get sopssecret,secret,pods,pvc,ingress,certificate
+kubectl -n eventflow get sopssecret eventflow -o jsonpath='{.status.message}{"\n"}'   <span class="c"># must say it is OK</span>
+kubectl -n eventflow logs job/eventflow-bootstrap      <span class="c"># while the Job exists</span>
+kubectl -n eventflow logs deploy/eventflow-api --tail=50
+kubectl -n eventflow get events --sort-by=.lastTimestamp | tail -20</code></pre>
+  <p>From any machine:</p>
+  <pre class="sh"><code>curl -s https://eventflow.example.org/api/health      <span class="c"># API response</span>
+curl -s -o /dev/null -w '%{http_code}\n' https://eventflow.example.org/docs   <span class="c"># Swagger NOT published</span></code></pre>
+  <div class="box info"><b class="t">A 403 with curl is not necessarily an outage</b>
+    CrowdSec may answer with a challenge page to clients that don't look like a browser. Test in a real browser before drawing conclusions.
+  </div>
+
+  <h3>11.5 First steps in the application</h3>
+  <ol>
+    <li>Open <code>https://eventflow.example.org</code> → "Local account" → <code>Vince</code> + the password from section 7.3.</li>
+    <li>Have the person who will administer the application sign in once with "SSO account": their <code>oidc:&lt;identifier&gt;</code> account is created with the <code>invite</code> role.</li>
+    <li>With the <code>Vince</code> account, on the <b>Users</b> page, assign them the <code>admin</code> role.</li>
+    <li>Put away the emergency account's password: it is now only needed if Authentik fails.</li>
+  </ol>
+  <div class="box ok"><b class="t">Switching to automatic sync</b>
+    Once everything is validated (including the Velero restore test), the administrator removes <code>automated: false</code> from the <code>eventflow</code> entry. From then on, any commit on <code>main</code> that touches the chart is deployed without a click.
+  </div>
+</section>
+
+<!-- ============================== 12. DAY TO DAY ============================== -->
+<section class="chap">
+  <h2>12. Day to day: shipping a new version, rolling back <span class="who dev">DEVELOPER</span></h2>
+
+  <h3>12.1 Shipping a new version (example: 0.1.1)</h3>
+  <ol>
+    <li>Test (section 8.1), then build and push the images as <code>0.1.1</code> (section 8.3).</li>
+    <li>In <code>infra-hosting-apps-argocd</code>, on a new branch, edit <code>charts/eventflow/values.yaml</code>:
+      <pre class="yml"><code>api:
+  image:
+    tag: "0.1.1"
+web:
+  image:
+    tag: "0.1.1"</code></pre>
+      and bump <code>version</code> / <code>appVersion</code> in <code>Chart.yaml</code>.</li>
+    <li><code>helm template</code> (section 9.1), commit, pull request, merge into <code>main</code>.</li>
+    <li>Argo CD detects the commit (GitHub webhook, otherwise after a few minutes) and syncs: the bootstrap Job runs again, then the API and front end are replaced <b>without downtime</b> (<code>maxUnavailable: 0</code>: the new pod is ready before the old one stops).</li>
+  </ol>
+  <div class="box warn"><b class="t">Changing the database schema = writing a migration</b>
+    The schema is versioned with <b>Alembic</b> (<code>Back/migrations/versions/</code>). On every sync, the bootstrap Job applies missing migrations <b>before</b> the new API pods start (wave 1 before wave 2). After any change to a model in <code>main.py</code>, from <code>Back/</code>, with <code>DATABASE_URL</code> pointing to the local MySQL:
+    <pre class="ps"><code>.venv\Scripts\alembic.exe revision --autogenerate -m "add column x"
+<span class="c"># review the file created in migrations\versions\, then</span>
+.venv\Scripts\alembic.exe upgrade head
+.venv\Scripts\alembic.exe check     <span class="c"># "No new upgrade operations detected"</span></code></pre>
+    The <code>test_migrations_build_the_model_schema</code> test fails if a migration is missing. A migration that drops or renames a column breaks rollback via <code>git revert</code>: prefer additive changes.
+  </div>
+
+  <h3>12.2 Rolling back</h3>
+  <pre class="sh"><code>git revert &lt;update-commit&gt;
+git push      <span class="c"># via pull request, as usual</span></code></pre>
+  <p>Argo CD returns to the previous state. Argo CD's <i>Rollback</i> button exists but can only be used with manual sync, and the next sync would reapply <code>main</code>: <b>Git remains the source of truth</b>.</p>
+
+  <h3>12.3 What you can do in Argo CD (<code>dev</code> role)</h3>
+  <table>
+    <tr><th>Allowed</th><th>Forbidden (on purpose)</th></tr>
+    <tr><td>View the application and its objects, sync, restart a Deployment (<i>actions</i>), read logs, open a terminal in a pod (<i>exec</i>), delete an object so that it is recreated.</td><td>Change the Application definition (repository, path, branch): it only changes in Git, through the administrator's review.</td></tr>
+  </table>
+  <div class="box warn"><b class="t">A manual change does not stick</b>
+    With automatic sync (<i>self-heal</i>), a <code>kubectl edit</code> or <code>kubectl scale</code> is erased within a minute. To change anything durably: <code>values.yaml</code> or <code>templates/</code>, then commit.
+  </div>
+</section>
+
+<!-- ============================== 13. ROTATION ============================== -->
+<section class="chap">
+  <h2>13. Rotating (changing) a secret without breaking everything</h2>
+  <p>Principle: in this repository, an old value stays readable forever in the Git history (encrypted, but with the same keys). Changing a secret because it may have leaked therefore means <b>changing it in the service</b> that uses it, not just in the file.</p>
+  <table>
+    <tr><th style="width:20%">Secret</th><th>Procedure</th><th style="width:22%">Effect</th></tr>
+    <tr><td><code>jwt-secret</code></td><td><code>sops edit</code>, new value ≥ 32 characters, commit. Then restart the API (Argo CD → Deployment <code>eventflow-api</code> → <i>Restart</i>), because an environment variable is only read at start-up.</td><td>Everyone is signed out (4-hour sessions invalidated).</td></tr>
+    <tr><td><code>mysql-password</code></td><td>See the procedure below. <b>Always together with <code>database-url</code></b>.</td><td>API outage for the duration of the restart.</td></tr>
+    <tr><td><code>mysql-root-password</code></td><td>Same procedure, on the <code>root</code> user (<code>ALTER USER 'root'@'%'</code> and <code>'root'@'localhost'</code>).</td><td>None for the application; the Velero hook uses the new value after MySQL restarts.</td></tr>
+    <tr><td><code>admin-password-hash</code></td><td>After the 1st deployment, the file is no longer used: change the hash <b>in the database</b> (below), then put the same hash in the file to keep Git consistent.</td><td>New password for the emergency account.</td></tr>
+  </table>
+
+  <h3>Procedure: changing the MySQL password of an existing database</h3>
+  <p>MySQL only applies <code>MYSQL_PASSWORD</code> / <code>MYSQL_ROOT_PASSWORD</code> when <b>initialising an empty disk</b>. Changing the file alone would desynchronise the API and MySQL: the API could no longer connect.</p>
+  <ol>
+    <li>Generate the new value (hexadecimal, section 7.5) and keep it in your password manager for the duration of the operation.</li>
+    <li>Change the password <b>in MySQL</b> (the client asks for the old root password, readable with <code>sops edit</code>):
+<pre class="sh"><code>kubectl -n eventflow exec -it eventflow-mysql-0 -- mysql -uroot -p
+mysql&gt; ALTER USER 'eventflow'@'%' IDENTIFIED BY '&lt;new-value&gt;';
+mysql&gt; exit</code></pre></li>
+    <li><b>Immediately</b>, in the encrypted file: <code>mysql-password</code> <b>and</b> the password part of <code>database-url</code>. Check (section 7.4), commit, merge.</li>
+    <li>After the sync, restart the API (already open connections keep working, but every new connection uses the new value).</li>
+  </ol>
+
+  <h3>Procedure: changing the emergency account's password</h3>
+<pre class="sh"><code><span class="c"># 1. compute the hash (section 7.3 b), then:</span>
+kubectl -n eventflow exec -it eventflow-mysql-0 -- mysql -uroot -p eventflow
+mysql&gt; UPDATE users SET password = '&lt;argon2 hash&gt;' WHERE username = 'Vince';</code></pre>
+  <p class="small">Tables created by <code>main.py</code>: <code>users</code>, <code>roles</code>, <code>templates</code>, <code>projects</code>.</p>
+
+  <h3>The serious case: a private age key has leaked</h3>
+  <ol>
+    <li>Warn the administrator immediately.</li>
+    <li>Remove the corresponding public key from <code>.sops.yaml</code>, then run <code>sops updatekeys -y</code> <b>and</b> <code>sops rotate -i</code> (new data key) on the file.</li>
+    <li>Change <b>all</b> the file's values in the services (procedures above): the leaked key can read the whole history.</li>
+  </ol>
+</section>
+
+<!-- ============================== 14. TROUBLESHOOTING ============================== -->
+<section class="chap">
+  <h2>14. Troubleshooting: symptom → cause → remedy</h2>
+  <table>
+    <tr><th style="width:28%">Symptom</th><th style="width:34%">Probable cause</th><th>Remedy</th></tr>
+    <tr><td><code>sops: failed to get the data key</code></td><td>Your key is not a recipient, or <code>keys.txt</code> not found</td><td>Check <code>SOPS_AGE_KEY_FILE</code>; ask to be added (chap. 5)</td></tr>
+    <tr><td><code>sops: MAC mismatch</code></td><td>File edited outside <code>sops</code>, or badly resolved Git conflict</td><td>Restore the previous version (<code>git checkout</code>) and redo the change with <code>sops edit</code></td></tr>
+    <tr><td><code>eventflow</code> application missing from Argo CD</td><td>Frame not set up yet, or <code>tenants</code> Application in error</td><td>Chapter 10; check the <code>tenants</code> project (section 10.2)</td></tr>
+    <tr><td>Sync rejected: "resource … is not permitted in project"</td><td>The chart produces a kind that is not allowed</td><td>Ask for it to be added to <code>tenantNamespaceResources</code></td></tr>
+    <tr><td>Pods in <code>CreateContainerConfigError</code></td><td>The Secret <code>eventflow-secrets</code> doesn't exist: SopsSecret not decrypted</td><td><code>kubectl -n eventflow describe sopssecret eventflow</code>; often the cluster's key removed from the recipients</td></tr>
+    <tr><td><code>ImagePullBackOff</code></td><td>Image doesn't exist (mistyped tag) or private GHCR package</td><td>Check the tag; make it public or section 7.7</td></tr>
+    <tr><td>Pod rejected, message <code>violates PodSecurity "restricted"</code></td><td>A security setting removed from the chart</td><td>Restore the contract (section 3, last part)</td></tr>
+    <tr><td><code>exceeded quota</code> in the events</td><td>Resources or replicas increased beyond the quota</td><td>Request a new quota, with the x2 calculation</td></tr>
+    <tr><td>MySQL <code>Pending</code></td><td>Disk not provisioned</td><td><code>kubectl -n eventflow describe pvc</code>; warn the admin (Piraeus)</td></tr>
+    <tr><td>Bootstrap Job failing: <code>JWT_SECRET must contain at least 32 characters</code></td><td><code>jwt-secret</code> too short</td><td>section 7.5, commit</td></tr>
+    <tr><td>Job: <code>ADMIN_PASSWORD_HASH must be an argon2 hash</code></td><td>Value without the <code>$argon2</code> prefix (forgotten quotes, truncated copy)</td><td>section 7.3 c</td></tr>
+    <tr><td>Job / API: <code>Access denied for user 'eventflow'</code></td><td><code>database-url</code> and <code>mysql-password</code> differ, or password changed without <code>ALTER USER</code></td><td>section 7.4; chapter 13</td></tr>
+    <tr><td>Job: Alembic error (<code>Can't locate revision</code>…)</td><td>Database stamped at a revision missing from the image (image older than the database)</td><td>Redeploy the image that carries this revision; never delete a published migration</td></tr>
+    <tr><td>SSO sign-in: <code>redirect_uri</code> error</td><td>URI not declared identically in Authentik</td><td>section 10.5</td></tr>
+    <tr><td>Signed in with SSO but no menu</td><td>Normal: <code>invite</code> role without permissions</td><td>Assign a role (section 11.5)</td></tr>
+    <tr><td>Certificate still invalid several minutes later</td><td>Let's Encrypt challenge pending</td><td><code>kubectl -n eventflow get certificate,challenge</code></td></tr>
+    <tr><td>500 error after an update, <code>Unknown column</code></td><td>Model changed without a migration (the test should have failed)</td><td>Roll back (section 12.2), write the migration</td></tr>
+    <tr><td>A change made with <code>kubectl</code> "disappears"</td><td>Argo CD <i>self-heal</i></td><td>Go through Git</td></tr>
+  </table>
+</section>
+
+<!-- ============================== 15. POINTS OF ATTENTION ============================== -->
+<section class="chap">
+  <h2>15. Points of attention: verified, fixed, to be decided</h2>
+  <p>What reading the four repositories brought to light, and what was done about it. The first four points have been verified or fixed; the last three are decisions to be made. Nothing has been tested on the cluster itself.</p>
+
+  <h3>1. PyMySQL / MySQL 8.4 connection — verified, no problem</h3>
+  <div class="box ok">One could fear the absence of the <code>cryptography</code> package (<code>caching_sha2_password</code> authentication). Tested on 11/22/2026 against a throwaway MySQL 8.4.7, with the authentication cache flushed (<code>FLUSH PRIVILEGES</code>): PyMySQL (1.2.4, the version installed by <code>requirements.txt</code>) negotiates <b>TLS</b> automatically (<code>TLS_AES_256_GCM_SHA384</code>), the password travels through the encrypted tunnel, and the connection succeeds without <code>cryptography</code>. MySQL generates its certificates when the volume is initialised, including in the cluster. No change needed.</div>
+
+  <h3>2. Opening the emergency account before the first sync — tooled</h3>
+  <p>Otherwise the <code>Vince</code> account is created with a random hash, nobody can assign roles, and you have to go through the database (chapter 13). The script <code>tools/open-emergency-account.py</code> (section 7.3) does it in one command; it remains to be run, with <b>your</b> password and <b>your</b> age key.</p>
+
+  <h3>3. The application code is versioned — locally</h3>
+  <p><code>eventflow/</code> is now a Git repository (branch <code>main</code>, initial commit). The GitHub repository still has to be created and pushed, and each version published to GHCR has to be tagged.</p>
+
+  <h3>4. Schema migrations — in place</h3>
+  <p>Alembic, initial revision <code>0001</code> identical to the former <code>create_all</code>, applied by <code>bootstrap()</code>; a database created before Alembic is simply stamped. Tested on SQLite (automated tests) and on MySQL 8.4: empty database, replayed twice, and adoption of an existing database. See section 12.1.</p>
+
+  <h3>5. Image visibility</h3>
+  <p>The chart assumes public GHCR packages. Decide explicitly: public, or pull secret (section 7.7).</p>
+
+  <h3>6. No sign-in rate limiting</h3>
+  <p>The application's README lists it under "before public exposure". CrowdSec protects globally, but <code>/api/login</code> (emergency account) has no rate limiting of its own: choosing a long password is all the more important.</p>
+
+  <h3>7. The <code>allowed-registries</code> annotation</h3>
+  <p>The frame sets the <code>example.org/allowed-registries</code> and <code>allowed-hosts</code> annotations on the namespace. In <code>gitops-prod-infra</code>, no rule enforces them yet: they document the intent. If an admission policy ever enforces them, the prefix declared for MySQL (<code>docker.io/mysql</code>) will have to match the image (<code>docker.io/mysql:8.4.13</code>, whose canonical name is <code>docker.io/library/mysql</code>).</p>
+</section>
+
+<!-- ============================== 16. CHECKLIST ============================== -->
+<section class="chap">
+  <h2>16. Final checklist and command cheat sheet</h2>
+  <div class="grid2">
+  <div>
+  <h3>Developer</h3>
+  <ul class="check">
+    <li>WSL, <code>git</code>, <code>age</code>, <code>sops</code>, <code>helm</code>, <code>docker</code> installed</li>
+    <li>age key created, backed up, public key sent</li>
+    <li><code>sops decrypt … &gt; /dev/null</code> succeeds</li>
+    <li>Emergency account opened with the script</li>
+    <li>Front end built, API tests green</li>
+    <li>Images 0.1.0 pushed, visibility decided</li>
+    <li>Consistency check section 7.4: all OK</li>
+    <li><code>helm lint</code> / <code>helm template</code> without errors</li>
+    <li>PR <code>feat/eventflow</code> → <code>main</code> merged</li>
+  </ul>
+  </div>
+  <div>
+  <h3>Administrator</h3>
+  <ul class="check">
+    <li><code>eventflow</code> entry in <code>charts/tenants/values.yaml</code></li>
+    <li>Namespace added to the <code>tenants</code> project</li>
+    <li><code>tenants</code> and <code>argocd-projects</code> rendering tests green</li>
+    <li>Absence comment in <code>network-policies</code></li>
+    <li><code>mysqldump</code> hook in Velero</li>
+    <li>Redirect URI in Authentik</li>
+    <li>Line in <code>docs/04-services/README.md</code></li>
+    <li>1st sync, chap. 11 checks</li>
+    <li>Velero restore test</li>
+    <li>Switch to automatic sync</li>
+  </ul>
+  </div>
+  </div>
+
+  <h3>Cheat sheet</h3>
+  <table>
+    <tr><th style="width:42%">I want to…</th><th>Command</th></tr>
+    <tr><td>Create my age key</td><td><code>age-keygen -o ~/.config/sops/age/keys.txt</code></td></tr>
+    <tr><td>Test my access to the secrets</td><td><code>sops decrypt &lt;file&gt; &gt; /dev/null</code></td></tr>
+    <tr><td>Edit a secret</td><td><code>sops edit charts/eventflow/templates/05-secret.sops.yaml</code></td></tr>
+    <tr><td>Add a recipient (after <code>.sops.yaml</code>)</td><td><code>sops updatekeys -y &lt;file&gt;</code></td></tr>
+    <tr><td>Renew the data key</td><td><code>sops rotate -i &lt;file&gt;</code></td></tr>
+    <tr><td>Generate a password</td><td><code>python3 -c "import secrets; print(secrets.token_hex(24))"</code></td></tr>
+    <tr><td>argon2 hash</td><td><code>python -c "import getpass; from pwdlib import PasswordHash; print(PasswordHash.recommended().hash(getpass.getpass()))"</code></td></tr>
+    <tr><td>Build / push an image</td><td><code>docker build -t ghcr.io/my-organisation/eventflow-api:&lt;v&gt; Back</code> then <code>docker push …</code></td></tr>
+    <tr><td>Check the chart</td><td><code>helm lint charts/eventflow</code>; <code>helm template eventflow charts/eventflow -n eventflow</code></td></tr>
+    <tr><td>See the state in the cluster</td><td><code>kubectl -n eventflow get sopssecret,pods,pvc,ingress,certificate</code></td></tr>
+    <tr><td>API logs</td><td><code>kubectl -n eventflow logs deploy/eventflow-api --tail=100</code></td></tr>
+    <tr><td>Roll back</td><td><code>git revert &lt;commit&gt;</code> then pull request</td></tr>
+  </table>
+
+  <h3>Reference documents in the repositories</h3>
+  <ul>
+    <li><code>infra-hosting-apps-argocd/charts/eventflow/README.md</code> — the chart, what it expects from the administrator.</li>
+    <li><code>infra-hosting-apps-argocd/.sops.yaml</code> — recipients and encryption rules, commented.</li>
+    <li><code>gitops-prod-infra/docs/12-app-integration.md</code> — the integration contract and its 11-point checklist.</li>
+    <li><code>gitops-prod-infra/charts/tenants/values.yaml</code> — the frame for developer applications.</li>
+    <li><code>infra-hosting/docs/08-operations/runbook-secrets-sops.md</code> — how SOPS secrets work on the platform.</li>
+    <li><code>infra-hosting/docs/05-security/kubectl-oidc-access.md</code> — <code>kubectl</code> access.</li>
+  </ul>
+</section>
+
+</body>
+</html>

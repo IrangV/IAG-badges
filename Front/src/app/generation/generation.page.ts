@@ -11,50 +11,61 @@ import {
   Injector,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { form, FormField, maxLength, required } from '@angular/forms/signals';
 import QRCode from 'qrcode';
 import { Badge, contrast } from '../badge/badge';
 import { BadgeViewComponent } from '../badge/badge-view.component';
 import { Session } from '../session';
 import {
+  applySuggestion,
   badgeCodes,
+  cleanCode,
   columns,
   emptyPerson,
-  exampleRow,
+  exampleRows,
   formatPeriod,
   formatZones,
   importRows,
+  Layout,
   layout,
   PRINT_BORDER,
-  newId,
+  PEOPLE_FILE_MAX,
+  PeopleFile,
   Person,
   Project,
+  projectCodes,
+  ProjectTemplate,
+  projectZones,
   readTemplate,
   Sheet,
   sheets,
+  Suggestion,
+  suggestions,
+  templateCode,
   zoneAccess,
   zoneLabels,
 } from './generation';
-import { projectStore, StoredProject } from './project-store';
-const defaultEvent = 'Volley Experience — Édition 2026';
+import { ProjectService } from '../project/project.service';
+// Template filter value for people without a valid template.
+const NO_TEMPLATE = '';
 const slug = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'accreditations';
+    .replace(/^-|-$/g, '') || 'badges';
 type TextColumn = 'lastname' | 'firstname' | 'function';
 type SortKey = TextColumn | 'zones';
-// Valeurs du filtre des zones pour « Tout accès » et « Aucune zone » (les repères ne sont jamais vides).
+// Zone filter values for "All access" and "No zone" (markers are never empty).
 const ALL_ACCESS = '*';
 const NO_ZONE = '';
-// Comparaison sans casse ni accents pour la recherche et les filtres.
+// Case- and accent-insensitive comparison for search and filters.
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
-// Nombre de lignes du fichier modèle préformatées en texte : Excel ne transforme pas « 1, 3 » en nombre.
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+// Number of template file rows preformatted as text: Excel does not turn "1, 3" into a number.
 const templateRows = 1000;
 const COLLAPSED_KEY = 'eventflow-generation-collapsed';
 const readCollapsed = (): string[] => {
@@ -67,7 +78,7 @@ const readCollapsed = (): string[] => {
 };
 @Component({
   selector: 'app-generation',
-  imports: [FormField, BadgeViewComponent, DecimalPipe, NgTemplateOutlet, PercentPipe],
+  imports: [BadgeViewComponent, DecimalPipe, NgTemplateOutlet, PercentPipe],
   templateUrl: './generation.page.html',
   styleUrl: './generation.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,41 +86,35 @@ const readCollapsed = (): string[] => {
 export class GenerationPage {
   session = inject(Session);
   private injector = inject(Injector);
-  project = signal<Project | null>(null);
-  localProjects = signal<StoredProject[]>([]);
-  serverProjects = signal<
-    { id: string; name: string; event: string; startDate: string; endDate: string; count: number }[]
-  >([]);
+  private projects = inject(ProjectService);
+  // Current project, chosen or created from the left menu (shared by every page).
+  project = this.projects.project;
   serverTemplates = signal<(Badge & { id: string })[]>([]);
-  draft = signal({ name: '', startDate: '', endDate: '' });
-  draftForm = form(this.draft, (s) => {
-    required(s.name, { message: 'Donnez un nom au projet.' });
-    maxLength(s.name, 150);
-    required(s.startDate, { message: 'Indiquez la date de début.' });
-    required(s.endDate, { message: 'Indiquez la date de fin.' });
-  });
   status = signal('');
-  // Sections repliées, mémorisées sur cet appareil.
+  // Collapsed sections, remembered on this device.
   collapsed = signal<ReadonlySet<string>>(new Set(readCollapsed()));
   busy = signal(false);
-  // Tableau des personnes : recherche globale, filtres par colonne, tri et pagination.
+  // People table: global search, column filters, sorting and pagination.
   filter = signal('');
   textColumns: { key: TextColumn; label: string }[] = [
-    { key: 'lastname', label: 'Nom' },
-    { key: 'firstname', label: 'Prénom' },
-    { key: 'function', label: 'Fonction' },
+    { key: 'lastname', label: 'Last name' },
+    { key: 'firstname', label: 'First name' },
+    { key: 'function', label: 'Function' },
   ];
   columnFilters = signal<Record<TextColumn, string>>({ lastname: '', firstname: '', function: '' });
   zoneFilter = signal<ReadonlySet<string>>(new Set());
+  // Filter by template code (null: all).
+  templateFilter = signal<string | null>(null);
   sort = signal<{ key: SortKey; direction: 1 | -1 } | null>(null);
   pageSizes = [25, 50, 75, 100, 150, 200];
   pageSize = signal(25);
-  // Retour à la première page dès que la recherche, les filtres, le tri ou la taille changent.
+  // Back to the first page as soon as the search, filters, sorting or page size change.
   page = linkedSignal({
     source: () => [
       this.filter(),
       this.columnFilters(),
       this.zoneFilter(),
+      this.templateFilter(),
       this.sort(),
       this.pageSize(),
     ],
@@ -120,45 +125,57 @@ export class GenerationPage {
   editingId = signal<string | null>(null);
   previewId = signal<string | null>(null);
   deleted = signal<{ person: Person; index: number } | null>(null);
-  printSheets = signal<Sheet[]>([]);
+  printSheets = signal<(Sheet & { badge: Badge; grid: Layout; page: number })[]>([]);
+  // Template waiting to be added: similar names to be confirmed by the user.
+  pendingTemplate = signal<{
+    entry: ProjectTemplate;
+    origin: string;
+    suggestions: Suggestion[];
+    accepted: boolean[];
+  } | null>(null);
+  suggestDialog = viewChild<ElementRef<HTMLDialogElement>>('suggestDialog');
   printQr = signal<Record<string, string>>({});
   editDialog = viewChild<ElementRef<HTMLDialogElement>>('editDialog');
   previewDialog = viewChild<ElementRef<HTMLDialogElement>>('previewDialog');
   printArea = viewChild<ElementRef<HTMLElement>>('printArea');
-  template = computed(() => this.project()?.template ?? null);
+  templates = computed(() => this.project()?.templates ?? []);
   people = computed(() => this.project()?.people ?? []);
-  columns = computed(() => {
-    const template = this.template();
-    return template ? columns(template) : [];
-  });
-  codes = computed(() => {
-    const template = this.template();
-    return template ? badgeCodes(template) : [];
-  });
-  zones = computed(() => {
-    const template = this.template();
-    return template ? zoneLabels(template) : [];
-  });
+  columns = computed(() => columns(this.templates()));
+  // Codes and zones of all templates (filters); a person's form only shows those of their template.
+  codes = computed(() => projectCodes(this.templates()));
+  zones = computed(() => projectZones(this.templates()));
   zoneColors = computed(() => Object.fromEntries(this.zones().map((z) => [z.label, z.color])));
   cutLines = signal(true);
-  grid = computed(() => {
-    const template = this.template();
-    return template ? layout(template, this.cutLines() ? PRINT_BORDER : 0) : null;
+  grids = computed(() => {
+    const border = this.cutLines() ? PRINT_BORDER : 0;
+    return Object.fromEntries(this.templates().map((t) => [t.code, layout(t.template, border)]));
   });
+  templatesByCode = computed(() => Object.fromEntries(this.templates().map((t) => [t.code, t])));
+  // People per template (empty code: no valid template).
+  counts = computed(() => {
+    const counts: Record<string, number> = {};
+    for (const p of this.people()) {
+      const code = this.templateOf(p)?.code ?? NO_TEMPLATE;
+      counts[code] = (counts[code] ?? 0) + 1;
+    }
+    return counts;
+  });
+  withoutTemplate = computed(() => this.counts()[NO_TEMPLATE] ?? 0);
   zoneOptions = computed(() => [
-    { value: ALL_ACCESS, label: 'Tout accès' },
+    { value: ALL_ACCESS, label: 'All access' },
     ...this.zones().map((z) => ({ value: z.label, label: z.label })),
-    { value: NO_ZONE, label: 'Aucune zone' },
+    { value: NO_ZONE, label: 'No zone' },
   ]);
   zoneFilterLabel = computed(() => {
     const chosen = this.zoneOptions().filter((o) => this.zoneFilter().has(o.value));
-    if (!chosen.length) return 'Toutes';
-    return chosen.length > 3 ? `${chosen.length} choix` : chosen.map((o) => o.label).join(', ');
+    if (!chosen.length) return 'All';
+    return chosen.length > 3 ? `${chosen.length} selected` : chosen.map((o) => o.label).join(', ');
   });
   filtersActive = computed(
     () =>
       !!this.filter().trim() ||
       this.zoneFilter().size > 0 ||
+      this.templateFilter() !== null ||
       Object.values(this.columnFilters()).some((v) => v.trim()),
   );
   filteredPeople = computed(() => {
@@ -167,7 +184,9 @@ export class GenerationPage {
       .map(([key, value]) => [key as TextColumn, fold(value.trim())] as const)
       .filter(([, value]) => value);
     const zones = this.zoneFilter();
+    const template = this.templateFilter();
     const people = this.people().filter((p) => {
+      if (template !== null && (this.templateOf(p)?.code ?? NO_TEMPLATE) !== template) return false;
       const access = this.access(p);
       if (
         zones.size &&
@@ -180,14 +199,16 @@ export class GenerationPage {
         return false;
       if (columns.some(([key, value]) => !fold(p[key]).includes(value))) return false;
       if (!words.length) return true;
-      // Recherche sur toutes les informations : chaque mot doit apparaître quelque part.
+      // Search across all information: every word must appear somewhere.
       const text = fold(
         [
           p.lastname,
           p.firstname,
           p.function,
-          access === 'all' ? 'Tout accès' : access.join(' '),
+          access === 'all' ? 'All access' : access.join(' '),
           p.codes.join(' '),
+          this.templateOf(p)?.name ?? '',
+          p.template,
           p.id,
         ].join(' '),
       );
@@ -201,7 +222,7 @@ export class GenerationPage {
       if (key === 'zones') order = this.compareZones(a, b);
       else {
         const [x, y] = [a[key].trim(), b[key].trim()];
-        // Valeurs vides toujours en fin de liste, quel que soit le sens.
+        // Empty values always at the end of the list, whatever the direction.
         if (!x !== !y) return x ? -1 : 1;
         order = collator.compare(x, y);
       }
@@ -221,7 +242,7 @@ export class GenerationPage {
   );
   editing = computed(() => this.people().find((p) => p.id === this.editingId()));
   previewed = computed(() => this.people().find((p) => p.id === this.previewId()));
-  // Navigation de l’aperçu dans l’ordre de la liste affichée (filtres et tri), sinon de toute la liste.
+  // Preview navigation in the order of the displayed list (filters and sorting), else of the whole list.
   previewNeighbours = computed(() => {
     const id = this.previewId();
     const filtered = this.filteredPeople();
@@ -250,141 +271,68 @@ export class GenerationPage {
       this.visiblePeople().length > 0 &&
       this.visiblePeople().every((p) => this.selected().has(p.id)),
   );
-  sides = computed(() => (this.template()?.duplex ? 2 : 1));
-  hasPhoto = computed(() => !!this.template()?.fields.some((f) => f.kind === 'photo'));
-  hasQr = computed(() => !!this.template()?.fields.some((f) => f.kind === 'qr'));
-  codeFields = computed(() =>
-    Object.fromEntries(
-      this.columns()
-        .filter((c) => c.key.startsWith('code:'))
-        .map((c) => [c.key.slice(5), c.fields.join(', ')]),
-    ),
-  );
-  faces = computed(() => {
-    const template = this.template();
-    if (!template) return { front: 0, back: 0 };
+  templateOf(person: Person): ProjectTemplate | undefined {
+    return this.templatesByCode()[person.template];
+  }
+  personZones(person: Person) {
+    const t = this.templateOf(person);
+    return t ? zoneLabels(t.template) : [];
+  }
+  personCodes(person: Person) {
+    const t = this.templateOf(person);
+    return t ? badgeCodes(t.template) : [];
+  }
+  hasKind(person: Person, kind: string) {
+    return !!this.templateOf(person)?.template.fields.some((f) => f.kind === kind);
+  }
+  codeFields(person: Person, code: string) {
+    return (
+      this.templateOf(person)
+        ?.template.fields.filter((f) => f.code === code)
+        .map((f) => f.label)
+        .join(', ') ?? ''
+    );
+  }
+  faces(badge: Badge) {
     return {
-      front: template.fields.filter((f) => f.side === 'front').length,
-      back: template.fields.filter((f) => f.side === 'back').length,
+      front: badge.fields.filter((f) => f.side === 'front').length,
+      back: badge.fields.filter((f) => f.side === 'back').length,
     };
-  });
+  }
   contrast = contrast;
   formatPeriod = formatPeriod;
   constructor() {
-    void this.refreshLocal();
-    const last = localStorage.getItem('eventflow-project-id');
-    if (last) void this.openLocal(last);
-    // Sauvegarde automatique de chaque action sur l’appareil.
-    effect((onCleanup) => {
-      const project = this.project();
-      if (!project) return;
-      const timer = setTimeout(
-        () =>
-          projectStore
-            .put(project)
-            .then(() => this.refreshLocal())
-            .catch(() =>
-              this.status.set(
-                'Enregistrement sur l’appareil impossible. Espace de stockage plein ?',
-              ),
-            ),
-        400,
-      );
-      onCleanup(() => clearTimeout(timer));
+    // Another project chosen in the left menu: selection and filters start again.
+    effect(() => {
+      this.projects.id();
+      untracked(() => {
+        this.selected.set(new Set());
+        this.clearFilters();
+        this.sort.set(null);
+        this.status.set('');
+      });
     });
     effect(() => {
       if (!this.session.username()) {
-        this.serverProjects.set([]);
         this.serverTemplates.set([]);
         return;
       }
-      if (this.session.allows('projects', 'read')) void this.loadServerProjects();
       if (this.session.allows('templates', 'read')) void this.loadServerTemplates();
     });
     afterRenderEffect(() => {
-      for (const dialog of [this.editDialog(), this.previewDialog()])
+      for (const dialog of [this.editDialog(), this.previewDialog(), this.suggestDialog()])
         if (dialog && !dialog.nativeElement.open) dialog.nativeElement.showModal();
     });
   }
-  // Projets
-  async refreshLocal() {
-    try {
-      const projects = await projectStore.list();
-      this.localProjects.set(projects.sort((a, b) => b.updatedAt - a.updatedAt));
-    } catch {
-      this.status.set('Stockage de l’appareil indisponible : les projets ne seront pas conservés.');
-    }
-  }
-  private open(project: Project) {
-    const { id, name, event, startDate, endDate, templateId, template, people } = project;
-    this.project.set({
-      id,
-      name,
-      event: event ?? '',
-      // Projets créés avant l’ajout des dates : à compléter avant l’envoi au serveur.
-      startDate: startDate ?? '',
-      endDate: endDate ?? '',
-      templateId: templateId ?? null,
-      template: template ? readTemplate(template) : null,
-      people: people ?? [],
-    });
-    this.selected.set(new Set());
-    this.clearFilters();
-    this.sort.set(null);
-    localStorage.setItem('eventflow-project-id', id);
-  }
-  createProject() {
-    if (this.draftForm().invalid()) {
-      this.status.set('Donnez un nom et des dates au projet pour sauvegarder vos actions.');
-      return;
-    }
-    const { name, startDate, endDate } = this.draft();
-    if (endDate < startDate) {
-      this.status.set('La date de fin doit être postérieure ou égale à la date de début.');
-      return;
-    }
-    this.open({
-      id: newId(),
-      name: name.trim(),
-      event: defaultEvent,
-      startDate,
-      endDate,
-      templateId: null,
-      template: null,
-      people: [],
-    });
-    this.draft.set({ name: '', startDate: '', endDate: '' });
-    this.status.set('Projet créé. Chaque action est enregistrée sur cet appareil.');
-  }
-  async openLocal(id: string) {
-    try {
-      const project = await projectStore.get(id);
-      if (project) this.open(project);
-      else localStorage.removeItem('eventflow-project-id');
-    } catch {
-      this.status.set('Impossible de lire le projet sur cet appareil.');
-    }
-  }
-  async openServer(id: string) {
-    try {
-      const response = await this.session.api('/api/projects/' + id);
-      if (!response.ok) throw Error();
-      this.open(await response.json());
-      this.status.set('Projet chargé depuis le serveur.');
-    } catch {
-      this.status.set('Impossible de charger le projet depuis le serveur.');
-    }
-  }
-  // Sommaire : les sections 03 à 06 n’existent qu’une fois le modèle choisi.
+  // Table of contents: sections 03 to 06 only exist once a template is chosen.
   sections = computed(() => [
-    { key: 'project', label: 'Projet' },
-    { key: 'template', label: 'Modèle' },
-    ...(this.template()
+    { key: 'template', label: 'Templates' },
+    ...(this.templates().length
       ? [
-          { key: 'info', label: 'Informations' },
+          { key: 'info', label: 'Information' },
           { key: 'import', label: 'Import' },
-          { key: 'people', label: 'Accréditations' },
-          { key: 'print', label: 'Impression' },
+          { key: 'people', label: 'Badges' },
+          { key: 'print', label: 'Printing' },
         ]
       : []),
   ]);
@@ -394,7 +342,7 @@ export class GenerationPage {
     if (!section) return;
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     section.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
-    // Le focus suit pour les lecteurs d’écran et la navigation au clavier.
+    // Focus follows for screen readers and keyboard navigation.
     const title = document.getElementById(key + '-title');
     title?.setAttribute('tabindex', '-1');
     title?.focus({ preventScroll: true });
@@ -407,40 +355,8 @@ export class GenerationPage {
       localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
     } catch {}
   }
-  closeProject() {
-    this.project.set(null);
-    localStorage.removeItem('eventflow-project-id');
-    void this.refreshLocal();
-  }
   update(patch: Partial<Project>) {
-    this.project.update((p) => (p ? { ...p, ...patch } : p));
-  }
-  rename(event: Event) {
-    const name = (event.target as HTMLInputElement).value.trim().slice(0, 150);
-    if (name) this.update({ name });
-    else (event.target as HTMLInputElement).value = this.project()?.name ?? '';
-  }
-  // Dates AAAA-MM-JJ : l’ordre alphabétique est l’ordre chronologique.
-  changeDate(key: 'startDate' | 'endDate', event: Event) {
-    const input = event.target as HTMLInputElement;
-    const project = this.project();
-    if (!project) return;
-    const next = { ...project, [key]: input.value };
-    const error = !input.value
-      ? 'Les dates de début et de fin du projet sont obligatoires.'
-      : next.startDate && next.endDate && next.endDate < next.startDate
-        ? 'La date de fin doit être postérieure ou égale à la date de début.'
-        : '';
-    if (error) {
-      this.status.set(error);
-      input.value = project[key];
-      return;
-    }
-    this.update({ [key]: input.value });
-  }
-  async loadServerProjects() {
-    const response = await this.session.api('/api/projects');
-    if (response.ok) this.serverProjects.set(await response.json());
+    this.projects.update(patch);
   }
   async loadServerTemplates() {
     const response = await this.session.api('/api/templates');
@@ -450,59 +366,85 @@ export class GenerationPage {
       models.filter((m) => m.fields && m.backgrounds && m.format && m.width && m.height),
     );
   }
-  async saveServer() {
-    const project = this.project();
-    if (!project) return;
-    if (!project.startDate || !project.endDate) {
-      this.status.set('Renseignez les dates de début et de fin du projet avant de l’enregistrer.');
-      return;
-    }
-    this.busy.set(true);
-    try {
-      const { id, ...body } = project;
-      const response = await this.session.api('/api/projects/' + id, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!response.ok) {
-        const detail = (await response.json().catch(() => ({})))?.detail;
-        throw Error(
-          typeof detail === 'string' ? detail : detail?.[0]?.msg || 'Projet refusé par le serveur',
-        );
-      }
-      await this.loadServerProjects();
-      this.status.set('Projet enregistré sur le serveur.');
-    } catch (error) {
-      this.status.set(
-        `Synchronisation impossible (${(error as Error).message}). Le projet reste sur cet appareil.`,
-      );
-    } finally {
-      this.busy.set(false);
-    }
-  }
-  // Modèle d’accréditation
-  private useTemplate(template: Badge | null, templateId: string | null, origin: string) {
+  // Project badge templates: unlimited number, each with its own name and code.
+  private addTemplate(template: Badge | null, templateId: string | null, origin: string) {
     if (!template) {
-      this.status.set('Ce fichier n’est pas un modèle d’accréditation exporté depuis l’éditeur.');
+      this.status.set('This file is not a badge template exported from the editor.');
       return;
     }
-    this.update({ template, templateId });
-    this.status.set(`Modèle « ${template.name} » ${origin}.`);
+    const others = this.templates();
+    const entry: ProjectTemplate = {
+      code: templateCode(
+        template.name,
+        others.map((t) => t.code),
+      ),
+      name: template.name,
+      templateId,
+      template,
+    };
+    const found = suggestions(template, others);
+    if (found.length)
+      this.pendingTemplate.set({
+        entry,
+        origin,
+        suggestions: found,
+        accepted: found.map(() => true),
+      });
+    else this.confirmTemplate(entry, origin, 0);
+  }
+  // Added once the user has answered about the similar names.
+  acceptSuggestions() {
+    const pending = this.pendingTemplate();
+    if (!pending) return;
+    let template = pending.entry.template;
+    pending.suggestions.forEach((s, i) => {
+      if (pending.accepted[i]) template = applySuggestion(template, s);
+    });
+    this.pendingTemplate.set(null);
+    this.confirmTemplate(
+      { ...pending.entry, template },
+      pending.origin,
+      pending.accepted.filter(Boolean).length,
+    );
+  }
+  setSuggestion(index: number, value: boolean) {
+    this.pendingTemplate.update((p) =>
+      p ? { ...p, accepted: p.accepted.map((v, i) => (i === index ? value : v)) } : p,
+    );
+  }
+  cancelTemplate() {
+    this.pendingTemplate.set(null);
+    this.status.set('Template addition cancelled.');
+  }
+  private confirmTemplate(entry: ProjectTemplate, origin: string, renamed: number) {
+    const first = !this.templates().length;
+    this.update({
+      templates: [...this.templates(), entry],
+      // First template: it applies to the people already present without a template.
+      people: first
+        ? this.people().map((p) => (p.template ? p : { ...p, template: entry.code }))
+        : this.people(),
+    });
+    this.status.set(
+      `Template "${entry.name}" ${origin} (code ${entry.code})` +
+        (renamed
+          ? `, ${renamed} name${renamed > 1 ? 's' : ''} reused from the other templates.`
+          : '.'),
+    );
   }
   useServerTemplate(event: Event) {
-    const model = this.serverTemplates().find(
-      (m) => m.id === (event.target as HTMLSelectElement).value,
-    );
+    const select = event.target as HTMLSelectElement;
+    const model = this.serverTemplates().find((m) => m.id === select.value);
+    select.value = '';
     if (model)
-      this.useTemplate(readTemplate(structuredClone(model)), model.id, 'chargé du serveur');
+      this.addTemplate(readTemplate(structuredClone(model)), model.id, 'added from the server');
   }
   useEditorDraft() {
     try {
       const draft = JSON.parse(localStorage.getItem('eventflow-badge') || 'null');
-      this.useTemplate(readTemplate(draft), null, 'repris de l’éditeur');
+      this.addTemplate(readTemplate(draft), null, 'added from the editor');
     } catch {
-      this.useTemplate(null, null, '');
+      this.addTemplate(null, null, '');
     }
   }
   async uploadTemplate(event: Event) {
@@ -511,23 +453,78 @@ export class GenerationPage {
     input.value = '';
     if (!file) return;
     try {
-      this.useTemplate(readTemplate(JSON.parse(await file.text())), null, 'importé');
+      this.addTemplate(readTemplate(JSON.parse(await file.text())), null, 'imported');
     } catch {
-      this.useTemplate(null, null, '');
+      this.addTemplate(null, null, '');
     }
   }
-  // Fichier modèle et import
-  async downloadModel(type: 'xlsx' | 'csv') {
+  renameTemplate(entry: ProjectTemplate, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const name = input.value.trim().slice(0, 150);
+    if (!name) {
+      input.value = entry.name;
+      return;
+    }
+    this.update({
+      // The badge keeps the same name: the editor shows it as the template name.
+      templates: this.templates().map((t) =>
+        t.code === entry.code ? { ...t, name, template: { ...t.template, name } } : t,
+      ),
+    });
+  }
+  // New code: the template's people follow.
+  recodeTemplate(entry: ProjectTemplate, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const code = cleanCode(input.value);
+    if (code === entry.code) {
+      input.value = code;
+      return;
+    }
+    if (!code || this.templates().some((t) => t.code === code)) {
+      this.status.set(
+        code
+          ? `Code ${code} is already used by another template of the project.`
+          : 'The template code is required (letters, digits, "-" or "_").',
+      );
+      input.value = entry.code;
+      return;
+    }
+    this.update({
+      templates: this.templates().map((t) => (t.code === entry.code ? { ...t, code } : t)),
+      people: this.people().map((p) => (p.template === entry.code ? { ...p, template: code } : p)),
+    });
+    if (this.templateFilter() === entry.code) this.templateFilter.set(code);
+    this.status.set(`Code of template "${entry.name}" changed to ${code}.`);
+  }
+  removeTemplate(entry: ProjectTemplate) {
+    const count = this.counts()[entry.code] ?? 0;
+    if (
+      count &&
+      !confirm(
+        `${count} ${count > 1 ? 'people use' : 'person uses'} the template "${entry.name}". Remove it? ${count > 1 ? 'These people' : 'This person'} will need another template.`,
+      )
+    )
+      return;
+    this.update({
+      templates: this.templates().filter((t) => t.code !== entry.code),
+      people: this.people().map((p) => (p.template === entry.code ? { ...p, template: '' } : p)),
+    });
+    if (this.templateFilter() === entry.code) this.templateFilter.set(null);
+    this.status.set(`Template "${entry.name}" removed from the project.`);
+  }
+  // Template file and import
+  async downloadTemplateFile(type: 'xlsx' | 'csv') {
     const project = this.project();
     const cols = this.columns();
-    if (!project || !cols.length) return;
-    const name = `${slug(project.name)}-personnes.${type}`;
-    const example = exampleRow(project.template!, cols);
+    const templates = this.templates();
+    if (!project || !templates.length) return;
+    const name = `${slug(project.name)}-people.${type}`;
+    const examples = exampleRows(templates, cols);
     if (type === 'csv') {
-      // Point-virgule et BOM UTF-8 : ouverture directe dans Excel en français.
+      // Comma and UTF-8 BOM: opens directly in Excel with an English locale.
       const line = (cells: string[]) =>
-        cells.map((v) => `"${v.replaceAll('"', '""')}"`).join(';') + '\r\n';
-      const csv = '﻿' + line(cols.map((c) => c.header)) + line(example);
+        cells.map((v) => `"${v.replaceAll('"', '""')}"`).join(',') + '\r\n';
+      const csv = '﻿' + line(cols.map((c) => c.header)) + examples.map(line).join('');
       this.download(new Blob([csv], { type: 'text/csv' }), name);
       return;
     }
@@ -537,7 +534,7 @@ export class GenerationPage {
       for (let row = 1; row <= templateRows; row++)
         sheet[XLSX.utils.encode_cell({ r: row, c: col })] = {
           t: 's',
-          v: row === 1 ? example[col] : '',
+          v: examples[row - 1]?.[col] ?? '',
           z: '@',
         };
     sheet['!ref'] = XLSX.utils.encode_range({
@@ -546,19 +543,42 @@ export class GenerationPage {
     });
     sheet['!cols'] = cols.map((c) => ({ wch: Math.max(14, c.header.length + 4) }));
     const help = XLSX.utils.aoa_to_sheet([
-      ['Colonne', 'Obligatoire', 'Contenu attendu', 'Exemple', 'Champs du modèle'],
+      ['Column', 'Required', 'Expected content', 'Example', 'Template fields'],
       ...cols.map((c) => [
         c.header,
-        c.required ? 'oui' : 'non',
+        c.required ? 'yes' : 'no',
         c.description,
         c.example,
         c.fields.join(', '),
       ]),
     ]);
     help['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 70 }, { wch: 14 }, { wch: 30 }];
+    // Codes to enter in the "Template" column and options of each template.
+    const templateSheet = XLSX.utils.aoa_to_sheet([
+      ['Code', 'Template', 'Format', 'Printing', 'Zones', 'Access codes and mentions'],
+      ...templates.map((t) => [
+        t.code,
+        t.name,
+        `${t.template.format === 'custom' ? 'Custom' : t.template.format} (${t.template.width} × ${t.template.height} mm)`,
+        t.template.duplex ? 'Double-sided' : 'Front only',
+        zoneLabels(t.template)
+          .map((z) => z.label)
+          .join(', '),
+        badgeCodes(t.template).join(', '),
+      ]),
+    ]);
+    templateSheet['!cols'] = [
+      { wch: 16 },
+      { wch: 30 },
+      { wch: 24 },
+      { wch: 14 },
+      { wch: 24 },
+      { wch: 40 },
+    ];
     const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, 'Personnes');
-    XLSX.utils.book_append_sheet(book, help, 'Aide');
+    XLSX.utils.book_append_sheet(book, sheet, 'People');
+    XLSX.utils.book_append_sheet(book, help, 'Help');
+    XLSX.utils.book_append_sheet(book, templateSheet, 'Templates');
     XLSX.writeFile(book, name);
   }
   private download(blob: Blob, name: string) {
@@ -573,15 +593,15 @@ export class GenerationPage {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    const template = this.template();
-    if (!file || !template) return;
+    const templates = this.templates();
+    if (!file || !templates.length) return;
     this.busy.set(true);
     try {
       const XLSX = await import('xlsx');
       const buffer = await file.arrayBuffer();
       let book;
       if (/\.(csv|txt)$/i.test(file.name)) {
-        // Excel enregistre les CSV en Windows-1252 : repli si le fichier n’est pas en UTF-8.
+        // Excel saves CSV files in Windows-1252: fallback if the file is not UTF-8.
         let text: string;
         try {
           text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
@@ -590,35 +610,57 @@ export class GenerationPage {
         }
         book = XLSX.read(text.replace(/^﻿/, ''), { type: 'string', raw: true });
       } else book = XLSX.read(buffer, { type: 'array' });
-      const sheet = book.Sheets['Personnes'] ?? book.Sheets[book.SheetNames[0]];
+      const sheet = book.Sheets['People'] ?? book.Sheets[book.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
         defval: '',
         raw: false,
       });
-      const result = importRows(rows, template);
+      const result = importRows(rows, templates);
       if (typeof result === 'string') {
         this.status.set(result);
         return;
       }
-      this.update({ people: result.people });
+      this.update({ people: result.people, peopleFile: await this.keepFile(file) });
       this.selected.set(new Set());
       this.deleted.set(null);
       this.status.set(
         [
-          `${result.people.length} personne${result.people.length > 1 ? 's' : ''} importée${result.people.length > 1 ? 's' : ''}`,
-          result.skipped ? `${result.skipped} ligne(s) vide(s) ignorée(s)` : '',
-          result.ignored.length ? `colonnes non reconnues : ${result.ignored.join(', ')}` : '',
+          `${result.people.length} ${result.people.length > 1 ? 'people' : 'person'} imported`,
+          result.skipped ? `${result.skipped} empty row(s) ignored` : '',
+          result.ignored.length ? `unrecognised columns: ${result.ignored.join(', ')}` : '',
+          result.unknownTemplates.length
+            ? `unknown templates: ${result.unknownTemplates.join(', ')} (people to complete)`
+            : '',
+          !result.unknownTemplates.length && result.people.some((p) => !p.template)
+            ? '"Template" column empty for some people (to complete)'
+            : '',
         ]
           .filter(Boolean)
           .join(' · ') + '.',
       );
     } catch {
-      this.status.set('Lecture impossible. Importez un fichier Excel (.xlsx) ou CSV.');
+      this.status.set('Could not read the file. Import an Excel (.xlsx) or CSV file.');
     } finally {
       this.busy.set(false);
     }
   }
-  // Personnes
+  // The imported file is kept in the project (re-downloadable), within the size limit.
+  private async keepFile(file: File): Promise<PeopleFile | null> {
+    if (file.size > PEOPLE_FILE_MAX) return null;
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    return { name: file.name.slice(0, 255), data, importedAt: new Date().toISOString() };
+  }
+  async downloadPeopleFile() {
+    const file = this.project()?.peopleFile;
+    if (!file) return;
+    this.download(await (await fetch(file.data)).blob(), file.name);
+  }
+  // People
   updatePerson(id: string, patch: Partial<Person>) {
     this.update({ people: this.people().map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   }
@@ -636,13 +678,13 @@ export class GenerationPage {
     const access = this.access(person);
     const current = access === 'all' ? [] : access;
     const next = current.includes(label) ? current.filter((l) => l !== label) : [...current, label];
-    const order = this.zones().map((z) => z.label);
+    const order = this.personZones(person).map((z) => z.label);
     next.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     this.updatePerson(person.id, { zones: formatZones(next) });
   }
   toggleAllAccess(person: Person, event: Event) {
     const checked = (event.target as HTMLInputElement).checked;
-    this.updatePerson(person.id, { zones: checked ? 'TOUT' : '' });
+    this.updatePerson(person.id, { zones: checked ? 'ALL' : '' });
   }
   toggleCode(person: Person, code: string) {
     const codes = person.codes.includes(code)
@@ -659,7 +701,7 @@ export class GenerationPage {
       !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
       file.size > 5 * 1024 * 1024
     ) {
-      this.status.set('Choisissez une image PNG, JPEG ou WebP de moins de 5 Mo.');
+      this.status.set('Choose a PNG, JPEG or WebP image under 5 MB.');
       return;
     }
     const reader = new FileReader();
@@ -670,14 +712,21 @@ export class GenerationPage {
     const input = event.target as HTMLInputElement;
     const value = input.value.trim();
     if (value && !/^https:\/\/\S{1,2000}$/.test(value)) {
-      this.status.set('Adresse de photo invalide : elle doit commencer par https://');
+      this.status.set('Invalid photo address: it must start with https://');
       input.value = person.photo.startsWith('https://') ? person.photo : '';
       return;
     }
     this.updatePerson(person.id, { photo: value });
   }
+  setTemplate(person: Person, event: Event) {
+    this.updatePerson(person.id, { template: (event.target as HTMLSelectElement).value });
+  }
   addPerson() {
-    const person = emptyPerson();
+    const templates = this.templates();
+    const filtered = this.templateFilter();
+    const person = emptyPerson(
+      filtered && this.templatesByCode()[filtered] ? filtered : (templates[0]?.code ?? ''),
+    );
     this.update({ people: [...this.people(), person] });
     this.editingId.set(person.id);
   }
@@ -688,7 +737,7 @@ export class GenerationPage {
     this.deleted.set({ person, index });
     this.editingId.set(null);
     this.previewId.set(null);
-    this.status.set(`${person.firstname} ${person.lastname} supprimé(e) de la liste.`.trim());
+    this.status.set(`${person.firstname} ${person.lastname} removed from the list.`.trim());
   }
   undo() {
     const deleted = this.deleted();
@@ -697,7 +746,7 @@ export class GenerationPage {
     people.splice(deleted.index, 0, deleted.person);
     this.update({ people });
     this.deleted.set(null);
-    this.status.set('Suppression annulée.');
+    this.status.set('Deletion undone.');
   }
   toggleSelected(id: string) {
     this.selected.update((s) => {
@@ -721,7 +770,7 @@ export class GenerationPage {
   selectFiltered() {
     this.selected.update((s) => new Set([...s, ...this.filteredPeople().map((p) => p.id)]));
   }
-  // Recherche, filtres et tri
+  // Search, filters and sorting
   setColumnFilter(key: TextColumn, event: Event) {
     const value = (event.target as HTMLInputElement).value;
     this.columnFilters.update((f) => ({ ...f, [key]: value }));
@@ -740,8 +789,13 @@ export class GenerationPage {
     this.filter.set('');
     this.columnFilters.set({ lastname: '', firstname: '', function: '' });
     this.zoneFilter.set(new Set());
+    this.templateFilter.set(null);
   }
-  // Menu en popover (couche supérieure) : placé sous son bouton, hors du défilement du tableau.
+  setTemplateFilter(event: Event) {
+    const value = (event.target as HTMLSelectElement).value;
+    this.templateFilter.set(value === '*' ? null : value);
+  }
+  // Popover menu (top layer): placed under its button, outside the table scroll.
   placeZoneMenu(event: Event) {
     const button = this.zoneButton()?.nativeElement;
     if ((event as ToggleEvent).newState !== 'open' || !button) return;
@@ -751,7 +805,7 @@ export class GenerationPage {
     panel.style.left = `${rect.left}px`;
     panel.style.minWidth = `${rect.width}px`;
   }
-  // Croissant, puis décroissant, puis retour à l’ordre d’import.
+  // Ascending, then descending, then back to the import order.
   toggleSort(key: SortKey) {
     const sort = this.sort();
     this.sort.set(
@@ -766,7 +820,7 @@ export class GenerationPage {
     const sort = this.sort();
     return sort?.key !== key ? 'none' : sort.direction === 1 ? 'ascending' : 'descending';
   }
-  // Tout accès d’abord, puis par repère dans l’ordre du modèle, sans zone en dernier.
+  // All access first, then by marker in template order, no zone last.
   private compareZones(a: Person, b: Person) {
     const order = this.zones().map((z) => z.label);
     const ranks = (person: Person) => {
@@ -782,48 +836,72 @@ export class GenerationPage {
     return x.length - y.length;
   }
   displayName(person: Person) {
-    return [person.firstname, person.lastname].filter(Boolean).join(' ') || 'Personne sans nom';
+    return [person.firstname, person.lastname].filter(Boolean).join(' ') || 'Unnamed person';
   }
-  // Impression
-  pages(count: number) {
-    const grid = this.grid();
+  // Printing: each template keeps its own format and imposition.
+  pages(code: string, count: number) {
+    const grid = this.grids()[code];
     return grid ? Math.ceil(count / grid.perPage) : 0;
   }
+  sheetCount(people: Person[]) {
+    const counts: Record<string, number> = {};
+    for (const p of people)
+      if (this.templateOf(p)) counts[p.template] = (counts[p.template] ?? 0) + 1;
+    return Object.entries(counts).reduce((sum, [code, n]) => sum + this.pages(code, n), 0);
+  }
   async generate(selection: boolean) {
-    const template = this.template();
-    const grid = this.grid();
     const project = this.project();
-    if (!template || !grid || !project) return;
-    const people = selection
+    if (!project) return;
+    const chosen = selection
       ? this.people().filter((p) => this.selected().has(p.id))
       : this.people();
-    if (!people.length) return;
+    const people = chosen.filter((p) => this.templateOf(p));
+    const missing = chosen.length - people.length;
+    if (!people.length) {
+      if (missing) this.status.set('Assign a template to the people before generating the PDF.');
+      return;
+    }
     this.busy.set(true);
-    this.status.set(`Préparation de ${people.length} accréditation(s)…`);
+    this.status.set(`Preparing ${people.length} badge(s)…`);
     try {
-      const qr = template.fields.some((f) => f.kind === 'qr')
-        ? Object.fromEntries(
-            await Promise.all(
-              people.map(
-                async (p) =>
-                  [p.id, await QRCode.toDataURL(p.id, { margin: 2, width: 256 })] as const,
-              ),
+      const qr = Object.fromEntries(
+        await Promise.all(
+          people
+            .filter((p) => this.hasKind(p, 'qr'))
+            .map(
+              async (p) => [p.id, await QRCode.toDataURL(p.id, { margin: 2, width: 256 })] as const,
             ),
-          )
-        : {};
+        ),
+      );
       this.printQr.set(qr);
-      this.printSheets.set(sheets(template, people, grid));
+      // One named page per template: each sheet keeps the format computed for its template.
+      const used = this.templates().filter((t) => people.some((p) => p.template === t.code));
+      const grids = this.grids();
+      this.printSheets.set(
+        used.flatMap((t, page) =>
+          sheets(
+            t.template,
+            people.filter((p) => p.template === t.code),
+            grids[t.code],
+          ).map((sheet) => ({ ...sheet, badge: t.template, grid: grids[t.code], page })),
+        ),
+      );
       await new Promise<void>((resolve) =>
         afterNextRender(() => resolve(), { injector: this.injector }),
       );
       const images = this.printArea()?.nativeElement.querySelectorAll('img') ?? [];
       await Promise.all([...images].map((img) => img.decode().catch(() => undefined)));
       const style = document.createElement('style');
-      style.textContent = `@page { size: ${grid.pageWidth}mm ${grid.pageHeight}mm; margin: 0; }`;
+      style.textContent = used
+        .map((t, page) => {
+          const g = grids[t.code];
+          return `@page template-${page} { size: ${g.pageWidth}mm ${g.pageHeight}mm; margin: 0; } .print-sheets .sheet.page-${page} { page: template-${page}; }`;
+        })
+        .join('\n');
       document.head.append(style);
-      // Le titre du document devient le nom proposé pour le PDF.
+      // The document title becomes the name suggested for the PDF.
       const title = document.title;
-      document.title = `${slug(project.name)}-accreditations`;
+      document.title = `${slug(project.name)}-badges`;
       window.addEventListener(
         'afterprint',
         () => {
@@ -835,7 +913,9 @@ export class GenerationPage {
         { once: true },
       );
       this.status.set(
-        'Choisissez « Enregistrer au format PDF », marges « Aucune » et activez les graphiques d’arrière-plan.',
+        (missing
+          ? `${missing} ${missing > 1 ? 'people' : 'person'} without a template ignored. `
+          : '') + 'Choose "Save as PDF", margins "None" and enable background graphics.',
       );
       window.print();
     } finally {

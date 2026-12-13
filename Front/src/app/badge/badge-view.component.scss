@@ -1,9 +1,9 @@
-// Rendu d’une accréditation, repris de l’éditeur (sans poignées ni sélection).
+// Badge rendering, taken from the editor (without handles or selection).
 .badge {
   position: relative;
   flex-shrink: 0;
   container-type: inline-size;
-  background: #fbfbf4;
+  background: #f3f9fc;
   overflow: visible;
   background-size: 100% 100%;
   background-position: center;
@@ -11,26 +11,26 @@
 .badge-art {
   position: absolute;
   inset: 0 0 72% 0;
-  background: #234c39;
+  background: #1a2f55;
   overflow: hidden;
 }
 .badge-art:after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, transparent 45%, #50764855);
+  background: linear-gradient(115deg, transparent 45%, #2c5e9f55);
 }
 .badge-art > span {
   position: absolute;
   right: 8%;
   top: 10%;
   font-size: 9px;
-  color: #bed79e;
+  color: #93c1e2;
   letter-spacing: 3px;
 }
 .arc {
   position: absolute;
-  border: 1px solid #a6c17e45;
+  border: 1px solid #70a3cf45;
   width: 280px;
   height: 280px;
   border-radius: 50%;
@@ -75,7 +75,7 @@
 .access-field {
   padding: 3px;
 }
-.pastille-shape {
+.sticker-shape {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -83,7 +83,7 @@
   overflow: visible;
   pointer-events: none;
 }
-.pastille-shape path {
+.sticker-shape path {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -112,7 +112,7 @@
 :host {
   display: block;
 }
-// Accréditations jointives sur la planche : rien ne doit déborder sur la voisine.
+// Adjacent badges on the sheet: nothing may overflow onto the neighbour.
 .badge {
   overflow: hidden;
 }

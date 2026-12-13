@@ -1,8 +1,8 @@
 """${message}
 
-Révision : ${up_revision}
-Précédente : ${down_revision | comma,n}
-Créée le : ${create_date}
+Revision: ${up_revision}
+Revises: ${down_revision | comma,n}
+Created: ${create_date}
 """
 from alembic import op
 import sqlalchemy as sa

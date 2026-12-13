@@ -63,7 +63,7 @@ thead th {
   letter-spacing: 0.4px;
   color: var(--muted);
   font-weight: 650;
-  background: #fafbf8;
+  background: #f7fafc;
 }
 tbody th {
   font-weight: 650;
@@ -91,9 +91,9 @@ select {
   padding: 0;
 }
 .edit {
-  background: var(--green);
+  background: var(--brand);
   color: white;
-  border: 1px solid var(--green);
+  border: 1px solid var(--brand);
 }
 .danger {
   background: white;
@@ -104,8 +104,8 @@ select {
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  background: #eef2e6;
-  color: #4d6337;
+  background: #e3eff5;
+  color: #2c466e;
   font-size: 10px;
   font-weight: 650;
 }

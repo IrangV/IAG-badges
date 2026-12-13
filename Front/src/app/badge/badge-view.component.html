@@ -27,20 +27,20 @@
       [style.height.%]="field.height"
       [style.--print-size]="field.size"
       [style.color]="field.color"
-      [style.rotate.deg]="field.kind === 'access' ? field.pastille?.rotation || null : null"
+      [style.rotate.deg]="field.kind === 'access' ? field.sticker?.rotation || null : null"
     >
       @if (field.kind === 'qr') {
         @if (qrSource()) {
-          <img [src]="qrSource()" alt="QR code de l’accréditation" width="256" height="256" />
+          <img [src]="qrSource()" alt="Badge QR code" width="256" height="256" />
         }
       } @else if (field.kind === 'photo') {
         @if (isImage(field.value)) {
           <img [src]="field.value" alt="Portrait" width="100" height="120" />
         } @else {
-          <svg viewBox="0 0 100 120" aria-label="Emplacement de la photo" role="img">
-            <rect width="100" height="120" fill="#e0e7df" />
-            <circle cx="50" cy="43" r="21" fill="#9aaa9b" />
-            <path d="M9 120v-12a41 41 0 0 1 82 0v12" fill="#9aaa9b" />
+          <svg viewBox="0 0 100 120" aria-label="Photo placeholder" role="img">
+            <rect width="100" height="120" fill="#dce5ea" />
+            <circle cx="50" cy="43" r="21" fill="#91a3b3" />
+            <path d="M9 120v-12a41 41 0 0 1 82 0v12" fill="#91a3b3" />
           </svg>
         }
       } @else if (field.kind === 'zones' && zoneLayouts()[field.id]; as layout) {
@@ -104,9 +104,9 @@
             </text>
           }
         </svg>
-      } @else if (field.kind === 'access' && pastilleLayouts()[field.id]; as shape) {
+      } @else if (field.kind === 'access' && stickerLayouts()[field.id]; as shape) {
         <svg
-          class="pastille-shape"
+          class="sticker-shape"
           [attr.viewBox]="'0 0 ' + shape.width + ' ' + shape.height"
           preserveAspectRatio="none"
           aria-hidden="true"
@@ -127,7 +127,7 @@
             />
           }
         </svg>
-        <span [class.triangle-text]="field.pastille?.shape === 'triangle'">{{ field.value }}</span>
+        <span [class.triangle-text]="field.sticker?.shape === 'triangle'">{{ field.value }}</span>
       } @else {
         <span>{{ field.value }}</span>
       }

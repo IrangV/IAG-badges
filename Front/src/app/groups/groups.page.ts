@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { Session } from '../session';
 import { apiError, UserAccount, UserGroup, userLabel } from '../templates/access';
-// Groupes d’utilisateurs de l’administrateur connecté, pour partager ses modèles en une fois.
+// User groups of the signed-in administrator, to share their templates in one go.
 @Component({
   selector: 'app-groups-page',
   templateUrl: './groups.page.html',
@@ -19,7 +19,7 @@ export class GroupsPage {
   session = inject(Session);
   groups = signal<UserGroup[]>([]);
   users = signal<UserAccount[]>([]);
-  // Groupe en cours d’édition ('' : création) ; null : aucun formulaire ouvert.
+  // Group being edited ('': creation); null: no form open.
   editing = signal<string | null>(null);
   name = signal('');
   members = signal<string[]>([]);
@@ -52,7 +52,7 @@ export class GroupsPage {
       this.groups.set(await groups.json());
       this.users.set(await users.json());
     } catch {
-      this.status.set('Impossible de charger les groupes.');
+      this.status.set('Unable to load groups.');
     }
   }
   create() {
@@ -80,7 +80,7 @@ export class GroupsPage {
   async submit() {
     const name = this.name().trim();
     if (!name) {
-      this.error.set('Donnez un nom au groupe.');
+      this.error.set('Give the group a name.');
       return;
     }
     const id = this.editing();
@@ -92,8 +92,7 @@ export class GroupsPage {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, members: this.members() }),
       });
-      if (!response.ok)
-        throw Error(await apiError(response, 'Enregistrement du groupe impossible.'));
+      if (!response.ok) throw Error(await apiError(response, 'Unable to save the group.'));
       const saved: UserGroup = await response.json();
       this.groups.update((groups) =>
         (id ? groups.map((g) => (g.id === id ? saved : g)) : [...groups, saved]).sort((a, b) =>
@@ -101,17 +100,16 @@ export class GroupsPage {
         ),
       );
       this.editing.set(null);
-      this.status.set(`Groupe « ${saved.name} » enregistré.`);
+      this.status.set(`Group "${saved.name}" saved.`);
     } catch (error) {
       this.error.set(
-        (!(error instanceof TypeError) && (error as Error).message) ||
-          'Enregistrement du groupe impossible.',
+        (!(error instanceof TypeError) && (error as Error).message) || 'Unable to save the group.',
       );
     } finally {
       this.busy.set(false);
     }
   }
-  // Suppression en deux temps : le premier clic demande confirmation.
+  // Two-step deletion: the first click asks for confirmation.
   confirming = signal('');
   async remove(group: UserGroup) {
     if (this.confirming() !== group.id) {
@@ -125,9 +123,9 @@ export class GroupsPage {
       if (!response.ok) throw Error(await apiError(response, ''));
       this.groups.update((groups) => groups.filter((g) => g.id !== group.id));
       if (this.editing() === group.id) this.editing.set(null);
-      this.status.set(`Groupe « ${group.name} » supprimé. Ses partages de modèles sont retirés.`);
+      this.status.set(`Group "${group.name}" deleted. Its template shares have been removed.`);
     } catch (error) {
-      this.status.set((error as Error).message || 'Suppression du groupe impossible.');
+      this.status.set((error as Error).message || 'Unable to delete the group.');
     } finally {
       this.busy.set(false);
     }

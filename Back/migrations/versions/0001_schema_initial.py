@@ -1,10 +1,10 @@
-"""Schéma initial : rôles, utilisateurs, modèles de badge, projets.
+"""Initial schema: roles, users, badge templates, projects.
 
-Identique à ce que créait `create_all` avant l'arrivée des migrations : une base créée ainsi est
-marquée à cette révision par bootstrap() (`stamp`), sans rien recréer.
+Identical to what `create_all` created before migrations were introduced: a database created that way
+is stamped at this revision by bootstrap() (`stamp`), without recreating anything.
 
-Révision : 0001
-Précédente :
+Revision: 0001
+Revises:
 """
 from alembic import op
 import sqlalchemy as sa

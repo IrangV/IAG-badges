@@ -1,11 +1,11 @@
-"""Autorisations des modèles : propriétaire, groupes d'utilisateurs et partages.
+"""Template permissions: owner, user groups and shares.
 
-Les modèles existants gardent un propriétaire NULL : ils restent visibles de tous les rôles qui
-lisent les modèles, jusqu'à ce qu'un administrateur les partage (il en devient alors propriétaire).
-Le rôle admin reçoit la ressource « groups » sans attendre le prochain bootstrap().
+Existing templates keep a NULL owner: they stay visible to every role that reads templates,
+until an administrator shares them (that administrator then becomes their owner).
+The admin role receives the "groups" resource without waiting for the next bootstrap().
 
-Révision : 0002
-Précédente : 0001
+Revision: 0002
+Revises: 0001
 """
 from alembic import op
 import sqlalchemy as sa

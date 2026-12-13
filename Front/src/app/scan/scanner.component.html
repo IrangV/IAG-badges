@@ -1,0 +1,175 @@
+<div class="scanner" (pointerdown)="unlockAudio()">
+  <header class="top">
+    <ng-content />
+    <div class="camera">
+      <video #video playsinline muted autoplay aria-hidden="true"></video>
+      <div class="aim" aria-hidden="true" [class.paused]="!ready()"></div>
+      @switch (state()) {
+        @case ('starting') {
+          <p class="camera-notice" role="status">Starting the camera…</p>
+        }
+        @case ('denied') {
+          <div class="camera-notice" role="alert">
+            <strong>Camera refused</strong>
+            <button type="button" class="link" (click)="retry()">Try again</button>
+          </div>
+        }
+        @case ('unsupported') {
+          <p class="camera-notice" role="alert">
+            <strong>Camera unavailable</strong> (https needed)
+          </p>
+        }
+        @case ('failed') {
+          <div class="camera-notice" role="alert">
+            <strong>Camera not started</strong>
+            <button type="button" class="link" (click)="retry()">Try again</button>
+          </div>
+        }
+      }
+    </div>
+  </header>
+  @if (askAgent()) {
+    <section class="panel agent-panel" aria-labelledby="agent-title">
+      <form (submit)="$event.preventDefault(); submitAgent()">
+        <h2 id="agent-title">Who is scanning?</h2>
+        <p>Enter your name or agent code. It is recorded with every scan made on this device.</p>
+        <label class="sr-only" for="agent-name">Name or agent code</label>
+        <input
+          id="agent-name"
+          autocomplete="name"
+          maxlength="120"
+          placeholder="Name or agent code"
+          [value]="agentDraft()"
+          (input)="agentDraft.set($any($event.target).value)"
+        />
+        <button type="submit" class="action" [disabled]="!agentDraft().trim()">
+          Start scanning
+        </button>
+        @if (agent()) {
+          <button type="button" class="link" (click)="askAgent.set(false)">Cancel</button>
+        }
+        <small>Device {{ deviceLabel }}</small>
+      </form>
+    </section>
+  } @else {
+    @let r = result();
+    <section
+      class="panel"
+      [class]="r ? r.status : 'idle'"
+      role="status"
+      aria-live="assertive"
+      (click)="dismiss()"
+    >
+      @if (testMode()) {
+        <span class="test-flag">Test mode · nothing is recorded</span>
+      }
+      @if (r) {
+        <div class="symbol" aria-hidden="true">
+          {{ r.status === 'valid' ? '✓' : r.status === 'already' ? '!' : '✕' }}
+        </div>
+        <h2>
+          {{
+            r.status === 'valid'
+              ? 'Valid'
+              : r.status === 'already'
+                ? 'Already scanned'
+                : r.status === 'error'
+                  ? 'Not checked'
+                  : 'Not valid'
+          }}
+        </h2>
+        @if (r.person; as person) {
+          <div class="person">
+            @if (person.photo) {
+              <img class="photo" [src]="person.photo" alt="" />
+            }
+            <p class="name">
+              <span class="lastname">{{ person.lastname }}</span> {{ person.firstname }}
+            </p>
+          </div>
+          @if (details(r).length) {
+            <dl>
+              @for (item of details(r); track item.label) {
+                <div>
+                  <dt>{{ item.label }}</dt>
+                  <dd>{{ item.value }}</dd>
+                </div>
+              }
+            </dl>
+          }
+        }
+        @if (r.reason) {
+          <p class="reason">{{ r.reason }}</p>
+        }
+        @if (r.previous.length) {
+          <p class="previous">
+            First scan: {{ r.previous[0] | date: 'EEE d MMM, HH:mm' }}
+            @if (r.previous.length > 1) {
+              · {{ r.previous.length }} earlier scans
+            }
+          </p>
+        }
+      } @else {
+        <p class="idle-title">
+          {{
+            busy()
+              ? 'Checking…'
+              : testMode()
+                ? 'Scan a test QR code'
+                : enabled()
+                  ? 'Ready to scan'
+                  : 'No scan zone'
+          }}
+        </p>
+        <p class="idle-hint">
+          {{
+            testMode()
+              ? 'Only TEST 1 is valid. Init resets the scans.'
+              : enabled()
+                ? 'Hold the badge QR code in front of the camera.'
+                : 'Choose a scan zone above.'
+          }}
+        </p>
+      }
+    </section>
+    <footer class="bottom">
+      <div class="test-buttons">
+        <button
+          type="button"
+          class="chip"
+          [class.on]="testMode()"
+          [attr.aria-pressed]="testMode()"
+          (click)="toggleTest()"
+        >
+          {{ testMode() ? 'Exit test' : 'Test' }}
+        </button>
+        @if (testMode()) {
+          <button type="button" class="chip" (click)="resetTest()">Init</button>
+        }
+      </div>
+      <span class="who"
+        >{{ agent() }} · Device {{ deviceLabel }}
+        <button type="button" class="link" (click)="changeAgent()">Change</button></span
+      >
+      @if (manualOpen()) {
+        <form class="manual" (submit)="$event.preventDefault(); submitManual()">
+          <label class="sr-only" for="manual-code">Badge code</label>
+          <input
+            id="manual-code"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Badge code"
+            [value]="manual()"
+            (input)="manual.set($any($event.target).value)"
+          />
+          <button type="submit" class="action" [disabled]="!ready() || !manual().trim()">
+            Check
+          </button>
+        </form>
+      } @else {
+        <button type="button" class="link" (click)="manualOpen.set(true)">Enter a code</button>
+      }
+    </footer>
+  }
+</div>

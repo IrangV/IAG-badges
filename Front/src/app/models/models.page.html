@@ -1,30 +1,30 @@
 <main id="workspace" tabindex="-1">
   <div class="page-heading">
     <div>
-      <div class="eyebrow">ACCRÉDITATIONS</div>
-      <h1>Mes modèles</h1>
+      <div class="eyebrow">BADGES</div>
+      <h1>My templates</h1>
     </div>
   </div>
   <section class="card" aria-labelledby="models-title">
-    <h2 id="models-title">Modèles enregistrés sur le serveur</h2>
+    <h2 id="models-title">Templates saved on the server</h2>
     <p class="muted">
-      Vos modèles et ceux qui vous sont partagés. Le crayon ouvre le modèle dans l’éditeur, à la
-      place du brouillon courant.
+      Your templates and those shared with you. The pencil opens the template in the editor, in
+      place of the current draft.
     </p>
     @if (!session.token()) {
-      <p class="muted">Connectez-vous pour accéder aux modèles enregistrés sur le serveur.</p>
-      <button class="button primary" (click)="session.loginOpen.set(true)">Se connecter</button>
+      <p class="muted">Sign in to access the templates saved on the server.</p>
+      <button class="button primary" (click)="session.loginOpen.set(true)">Sign in</button>
     } @else if (!session.allows('templates', 'read')) {
-      <p class="muted">Votre rôle ne donne pas accès aux modèles.</p>
+      <p class="muted">Your role does not give access to templates.</p>
     } @else {
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
-              <th scope="col">Nom</th>
+              <th scope="col">Name</th>
               <th scope="col">Format</th>
-              <th scope="col">Propriétaire</th>
-              <th scope="col">Accès</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Access</th>
               <th scope="col"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -38,7 +38,7 @@
                         autocomplete="off"
                         maxlength="150"
                         required
-                        [attr.aria-label]="'Nouveau nom de ' + model.name"
+                        [attr.aria-label]="'New name for ' + model.name"
                         [value]="name()"
                         (input)="name.set($any($event.target).value)"
                         (keydown.escape)="cancelRename()"
@@ -48,33 +48,31 @@
                         class="button primary small"
                         [disabled]="busy() === model.id"
                       >
-                        Valider
+                        Confirm
                       </button>
                       <button type="button" class="button secondary small" (click)="cancelRename()">
-                        Annuler
+                        Cancel
                       </button>
                     </form>
                   } @else {
-                    {{ model.name || 'Modèle sans nom' }}
+                    {{ model.name || 'Untitled template' }}
                   }
                 </th>
                 <td>
-                  {{ model.format === 'custom' ? 'Personnalisé' : model.format }} ·
-                  {{ model.width }} × {{ model.height }} mm{{
-                    model.duplex ? ' · recto verso' : ''
-                  }}
+                  {{ model.format === 'custom' ? 'Custom' : model.format }} · {{ model.width }} ×
+                  {{ model.height }} mm{{ model.duplex ? ' · double-sided' : '' }}
                 </td>
                 <td>{{ owner(model) }}</td>
                 <td>
                   <span class="chip" [class.locked]="!canWrite(model)">{{
-                    canWrite(model) ? 'Écriture' : 'Lecture seule'
+                    canWrite(model) ? 'Write' : 'Read only'
                   }}</span>
                 </td>
                 <td class="actions">
                   <button
                     class="button icon-button edit"
-                    [title]="canWrite(model) ? 'Éditer' : 'Ouvrir dans l’éditeur (lecture seule)'"
-                    [attr.aria-label]="'Éditer ' + model.name"
+                    [title]="canWrite(model) ? 'Edit' : 'Open in the editor (read only)'"
+                    [attr.aria-label]="'Edit ' + model.name"
                     (click)="edit(model)"
                   >
                     <app-icon name="edit" />
@@ -82,35 +80,32 @@
                   <button
                     class="button secondary small"
                     [disabled]="!canWrite(model) || !!busy() || renaming() === model.id"
-                    [title]="canWrite(model) ? 'Renommer' : 'Modèle en lecture seule'"
-                    [attr.aria-label]="'Renommer ' + model.name"
+                    [title]="canWrite(model) ? 'Rename' : 'Read-only template'"
+                    [attr.aria-label]="'Rename ' + model.name"
                     (click)="startRename(model)"
                   >
-                    Renommer
+                    Rename
                   </button>
                   <button
                     class="button danger small"
                     [disabled]="!canDelete(model) || !!busy()"
                     [title]="
-                      canDelete(model)
-                        ? 'Supprimer'
-                        : 'Seul le propriétaire peut supprimer ce modèle'
+                      canDelete(model) ? 'Delete' : 'Only the owner can delete this template'
                     "
                     [attr.aria-label]="
-                      (confirming() === model.id ? 'Confirmer la suppression de ' : 'Supprimer ') +
-                      model.name
+                      (confirming() === model.id ? 'Confirm deletion of ' : 'Delete ') + model.name
                     "
                     (click)="remove(model)"
                     (blur)="confirming.set('')"
                   >
-                    {{ confirming() === model.id ? 'Confirmer ?' : 'Supprimer' }}
+                    {{ confirming() === model.id ? 'Confirm?' : 'Delete' }}
                   </button>
                 </td>
               </tr>
             } @empty {
               <tr>
                 <td colspan="5" class="muted">
-                  {{ loading() ? 'Chargement des modèles…' : 'Aucun modèle enregistré.' }}
+                  {{ loading() ? 'Loading templates…' : 'No saved templates.' }}
                 </td>
               </tr>
             }

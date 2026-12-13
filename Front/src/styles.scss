@@ -2,7 +2,7 @@
   box-sizing: border-box;
 }
 html {
-  background: #f7f8f4;
+  background: linear-gradient(160deg, #f5f9fd 0%, #eaf3fb 55%, #dceefa 100%) fixed;
   color-scheme: light;
 }
 body {
@@ -20,6 +20,13 @@ button {
   touch-action: manipulation;
 }
 ::selection {
-  background: #d5e8ad;
-  color: #233d34;
+  background: #a3d3f2;
+  color: #1d2a43;
+}
+@media print {
+  // Empty boxes before the print sheets would open an unnamed first page, then a forced break
+  // to the sheets' named page (one per template): a blank first page.
+  router-outlet {
+    display: none !important;
+  }
 }

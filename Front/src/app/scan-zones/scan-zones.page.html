@@ -1,0 +1,313 @@
+<main id="workspace" tabindex="-1">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">EVENT DAY</div>
+      <h1>Scan zones</h1>
+    </div>
+    @if (session.allows('scans', 'write') && !editing()) {
+      <div class="heading-actions">
+        <a class="button secondary" routerLink="/scan">Open the scanner</a>
+        <button class="button primary" [disabled]="!projects().length" (click)="create()">
+          New scan zone
+        </button>
+      </div>
+    }
+  </div>
+  @if (!session.allows('scans', 'read')) {
+    <section class="card">
+      <p class="muted">Badge scanning requires the scanning right (role "scanner" or admin).</p>
+    </section>
+  } @else {
+    @if (editing(); as zone) {
+      <section class="card" aria-labelledby="zone-form-title">
+        <form (submit)="$event.preventDefault(); submit()">
+          <h2 id="zone-form-title">{{ zone.isNew ? 'New scan zone' : 'Edit scan zone' }}</h2>
+          <div class="form-grid">
+            <label
+              >Project<select
+                [disabled]="!zone.isNew"
+                (change)="setProject($any($event.target).value)"
+              >
+                <option value="" disabled [selected]="!zone.projectId">Choose a project…</option>
+                @for (p of projects(); track p.id) {
+                  <option [value]="p.id" [selected]="p.id === zone.projectId">
+                    {{ p.name }}{{ p.event ? ' · ' + p.event : '' }} ({{ p.people }} people)
+                  </option>
+                }
+              </select></label
+            >
+            <label
+              >Name<input
+                list="zone-names"
+                maxlength="150"
+                required
+                placeholder="Opening ceremony"
+                [value]="zone.name"
+                (input)="patch({ name: $any($event.target).value })"
+            /></label>
+            <datalist id="zone-names">
+              @for (name of zoneNames; track name) {
+                <option [value]="name"></option>
+              }
+            </datalist>
+          </div>
+          <fieldset>
+            <legend>Repeated scans</legend>
+            <label class="choice"
+              ><input
+                type="radio"
+                name="repeat"
+                [checked]="zone.repeat === 'once'"
+                (change)="patch({ repeat: 'once' })"
+              />Once for the event <small>(sign-in desk, ceremonies)</small></label
+            >
+            <label class="choice"
+              ><input
+                type="radio"
+                name="repeat"
+                [checked]="zone.repeat === 'daily'"
+                (change)="patch({ repeat: 'daily' })"
+              />Once a day <small>(meals)</small></label
+            >
+            <p class="helper">A badge scanned again is shown in orange.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Who can enter</legend>
+            <p class="helper">
+              Leave everything unticked to accept every person of the project. Otherwise a person
+              needs one of the ticked values in each group.
+            </p>
+            @if (project(); as p) {
+              @if (p.zones.length) {
+                <div class="chips" role="group" aria-label="Badge zones">
+                  <span class="chips-label">Badge zones</span>
+                  @for (value of p.zones; track value) {
+                    <label class="chip"
+                      ><input
+                        type="checkbox"
+                        [checked]="zone.zones.includes(value)"
+                        (change)="toggle('zones', value, $any($event.target).checked)"
+                      />{{ value }}</label
+                    >
+                  }
+                </div>
+              }
+              @if (p.codes.length) {
+                <div class="chips" role="group" aria-label="Codes">
+                  <span class="chips-label">Codes</span>
+                  @for (value of p.codes; track value) {
+                    <label class="chip"
+                      ><input
+                        type="checkbox"
+                        [checked]="zone.codes.includes(value)"
+                        (change)="toggle('codes', value, $any($event.target).checked)"
+                      />{{ value }}</label
+                    >
+                  }
+                </div>
+              }
+              @if (p.templates.length > 1) {
+                <div class="chips" role="group" aria-label="Badge types">
+                  <span class="chips-label">Badge types</span>
+                  @for (t of p.templates; track t.code) {
+                    <label class="chip"
+                      ><input
+                        type="checkbox"
+                        [checked]="zone.templates.includes(t.code)"
+                        (change)="toggle('templates', t.code, $any($event.target).checked)"
+                      />{{ t.name }}</label
+                    >
+                  }
+                </div>
+              }
+              <p class="helper">"ALL" badges (all access) pass every badge zone.</p>
+            } @else {
+              <p class="muted">Choose a project first.</p>
+            }
+          </fieldset>
+          <fieldset>
+            <legend>Shown on green and orange results</legend>
+            <div class="chips" role="group" aria-label="Shown fields">
+              <label class="chip"
+                ><input type="checkbox" checked disabled />Last and first name</label
+              >
+              @for (option of displayOptions; track option.key) {
+                <label class="chip"
+                  ><input
+                    type="checkbox"
+                    [checked]="zone.display.includes(option.key)"
+                    (change)="toggleDisplay(option.key, $any($event.target).checked)"
+                  />{{ option.label }}</label
+                >
+              }
+            </div>
+          </fieldset>
+          <label class="toggle-row"
+            >Zone open for scanning<input
+              type="checkbox"
+              role="switch"
+              [checked]="zone.active"
+              (change)="patch({ active: $any($event.target).checked })"
+          /></label>
+          @if (error()) {
+            <p role="alert" class="field-error">{{ error() }}</p>
+          }
+          <div class="form-actions">
+            <button type="button" class="button secondary" (click)="editing.set(null)">
+              Cancel
+            </button>
+            <button type="submit" class="button primary" [disabled]="busy()">
+              {{ busy() ? 'Saving…' : 'Save' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+    @if (qr(); as q) {
+      <section class="card qr-card" aria-labelledby="qr-title">
+        <img [src]="q.image" width="220" height="220" alt="QR code of the scanning link" />
+        <div>
+          <h2 id="qr-title">Scanning link · {{ q.zone.name }}</h2>
+          <p class="muted">
+            Scan this QR code with a phone to open the scanner of this zone, without an account.
+            Anyone holding the link can scan: renew it to revoke it.
+          </p>
+          <code class="link">{{ link(q.zone) }}</code>
+          <div class="form-actions">
+            <button type="button" class="button secondary" (click)="copyLink(q.zone)">
+              Copy link
+            </button>
+            <button type="button" class="button secondary" (click)="renew(q.zone)">
+              Renew link
+            </button>
+            <button type="button" class="button secondary" (click)="qr.set(null)">Close</button>
+          </div>
+        </div>
+      </section>
+    }
+    @if (log(); as l) {
+      <section class="card" aria-labelledby="log-title">
+        <div class="card-heading">
+          <h2 id="log-title">Last scans · {{ l.zone.name }}</h2>
+          <button type="button" class="text-button" (click)="showLog(l.zone)">Refresh</button>
+          <button type="button" class="text-button" (click)="log.set(null)">Close</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Person</th>
+                <th scope="col">Result</th>
+                <th scope="col">Agent</th>
+                <th scope="col">Device</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of l.entries; track $index) {
+                <tr>
+                  <td>{{ entry.at | date: 'EEE d MMM, HH:mm:ss' }}</td>
+                  <th scope="row">
+                    {{
+                      entry.lastname || entry.firstname
+                        ? entry.lastname + ' ' + entry.firstname
+                        : '—'
+                    }}
+                  </th>
+                  <td>
+                    <span class="pill" [class]="entry.status">{{ statusLabel(entry.status) }}</span>
+                    @if (entry.reason) {
+                      <small class="reason">{{ entry.reason }}</small>
+                    }
+                    @if (entry.raw !== null) {
+                      <code class="raw" title="QR code content as read">{{ entry.raw }}</code>
+                    }
+                  </td>
+                  <td>
+                    {{ entry.agent || '—' }}
+                    <small class="reason">{{
+                      entry.by === 'link' ? 'Scanning link' : 'Account ' + entry.by
+                    }}</small>
+                  </td>
+                  <td [title]="entry.userAgent">
+                    {{ entry.device ? shortDevice(entry.device) : '—' }}
+                    <small class="reason"
+                      >{{ browser(entry.userAgent) }}{{ entry.ip ? ' · ' + entry.ip : '' }}</small
+                    >
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="muted">No scans yet.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+    @for (group of byProject(); track group.id) {
+      <section class="card" [attr.aria-labelledby]="'project-' + group.id">
+        <h2 [id]="'project-' + group.id">
+          {{ group.name }}
+          @if (group.event) {
+            <span class="muted"> · {{ group.event }}</span>
+          }
+        </h2>
+        <ul class="zones">
+          @for (zone of group.zones; track zone.id) {
+            <li [class.closed]="!zone.active">
+              <div class="zone-main">
+                <strong>{{ zone.name }}</strong>
+                <span class="tag">{{ zone.repeat === 'daily' ? 'Once a day' : 'Once' }}</span>
+                @if (!zone.active) {
+                  <span class="tag closed-tag">Closed</span>
+                }
+                <small>{{ rules(zone) }}</small>
+                <small>Shown: {{ shown(zone) }}</small>
+              </div>
+              <div class="zone-count" [attr.aria-label]="zone.people + ' badges scanned'">
+                <strong>{{ zone.people }}</strong
+                ><small>badges</small>
+              </div>
+              <div class="zone-actions">
+                <button type="button" class="button primary" (click)="scan(zone)">Scan</button>
+                <button type="button" class="button secondary" (click)="showQr(zone)">Link</button>
+                <button type="button" class="button secondary" (click)="showLog(zone)">
+                  Scans
+                </button>
+                @if (session.allows('scans', 'write')) {
+                  <button type="button" class="button secondary" (click)="edit(zone)">Edit</button>
+                  <button
+                    type="button"
+                    class="button secondary"
+                    [disabled]="busy()"
+                    (click)="setActive(zone, !zone.active)"
+                  >
+                    {{ zone.active ? 'Close' : 'Open' }}
+                  </button>
+                  <button type="button" class="text-button" (click)="remove(zone)">Delete</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      @if (!editing()) {
+        <section class="card">
+          <h2>No scan zone yet</h2>
+          <p class="muted">
+            @if (projects().length) {
+              Create a zone for each checkpoint of the event: sign-in desk, opening ceremony, meals,
+              closing ceremony…
+            } @else {
+              Save a project to the server (left menu, "Save to server") to create its scan zones.
+            }
+          </p>
+        </section>
+      }
+    }
+    <p role="status" class="muted status">{{ status() }}</p>
+  }
+</main>
